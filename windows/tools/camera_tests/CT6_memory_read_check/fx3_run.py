@@ -144,9 +144,9 @@ WRITE_STEPS = {
     "m44": ("libJit_fx3_m44.so", "00796bbfd44af1c7cf6428a591335b83446f2e180c7c4a3d4360d1cef7a10512", "apply hdmi32_fx3_v1 (Clean 3:2 HDMI & uncropped 3:2 anamorphic HDMI de-squeeze; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
     "m45": ("libJit_fx3_m45.so", "d7959d8e67aa0d50727bff8bef6944cca2e1f6d397a389acdf9bdc3421b623ff", "put back hdmi32_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
     # m46..m48: HDMI Cinema OSD 3:2 (hdmi32_pro_fx3_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "m46": ("libJit_fx3_m46.so", "42f62453dc6b8a3f8abe2e1489350e1bb94eda641f5015f702eaa24e738522fa", "check (read-only) hdmi32_pro_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m47": ("libJit_fx3_m47.so", "42891fe7e054bf03eb16d4d3bfc6396c1385db3815c2dc1c4bd41ffd089322b7", "apply hdmi32_pro_fx3_v1 (HDMI VDF & chunk 0x17 3:2 OSD rect preservation; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m48": ("libJit_fx3_m48.so", "7529ada8ed2b00c76aae899764331134ec01fbf41c0b6a390f92653a94424ea2", "put back hdmi32_pro_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m46": ("libJit_fx3_m46.so", "8888f88059d448346e72805ba9c4dd86a660beb50b25655ae4eb17a9f2b53ccd", "check (read-only) hdmi32_pro_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m47": ("libJit_fx3_m47.so", "f337c083419b4412c936bba1d4b0cc4cf4dcfd12abfad6285ba118ee90908a79", "apply hdmi32_pro_fx3_v1 (HDMI VDF & chunk 0x17 3:2 OSD rect preservation; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m48": ("libJit_fx3_m48.so", "40243f635b0cc17e99ae3b6199a24bd942acb140f0c4ba1c28feb0de2932f494", "put back hdmi32_pro_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "m": 3200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})

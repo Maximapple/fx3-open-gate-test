@@ -18,6 +18,7 @@ from unicorn import (
     UC_HOOK_INTR,
     UC_MODE_ARM,
     UC_MODE_THUMB,
+    UC_PROT_ALL,
     UC_PROT_READ,
     UC_PROT_WRITE,
     Uc,
@@ -265,7 +266,10 @@ def apply_design_to_ram(ram: bytearray, design_name: str):
 
 def make_thumb_uc(ram: bytearray):
     mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
-    mu.mem_map(0x100000, 0x1700000)
+    # Enforce XN on .rodata (0xacb000..0xed4000) so any code placement outside .text faults.
+    mu.mem_map(0x100000, 0xACB000 - 0x100000, UC_PROT_ALL)
+    mu.mem_map(0xACB000, 0xED4000 - 0xACB000, UC_PROT_READ)
+    mu.mem_map(0xED4000, 0x1800000 - 0xED4000, UC_PROT_ALL)
     mu.mem_write(0x100000, bytes(ram[:0x1700000]))
     STACK, STUB, STOP = 0x20000000, 0x21000000, 0x22000000
     mu.mem_map(STACK, 0x20000)
