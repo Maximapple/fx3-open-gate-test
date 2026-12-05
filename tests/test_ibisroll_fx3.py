@@ -282,8 +282,8 @@ class IbisRollFx3Test(unittest.TestCase):
             self.assertIn(b"ibisroll_fx3_v1", path.read_bytes())
 
     def test_level_numbers_and_step_ids_do_not_collide(self):
-        self.assertEqual(fx3_run.LEVELS["r16"], 3116)
-        self.assertEqual(fx3_run.LEVELS["r17"], 3117)
+        self.assertEqual(fx3_run.LEVELS["r16"], 3616)
+        self.assertEqual(fx3_run.LEVELS["r17"], 3617)
         vals = [fx3_run.LEVELS[k] for k in fx3_run.WRITE_STEPS]
         self.assertEqual(len(set(vals)), len(vals))
         lower_keys = [k.lower() for k in fx3_run.WRITE_STEPS]
