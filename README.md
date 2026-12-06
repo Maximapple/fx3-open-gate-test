@@ -57,6 +57,8 @@
 | `playback_fix_putback.cmd` | Puts the playback step back | Yes: memory only |
 | `ddxbase_apply.cmd` | **Optional, offline-emulated only (NOT yet run on a physical FX3 / FX3A).** Open-gate dead/hot-pixel fix (`ddxbase_fx3_v1`: `b15` check, `a16` cave, `b16` commit word). Can also be combined via `--ddxbase` | **Yes: memory only** |
 | `ddxbase_putback.cmd` | Puts `ddxbase_fx3_v1` back (`b17` commit word first, then `a17` cave zeroed) | Yes: memory only |
+| `cardspeed400_apply.cmd` | **Optional (`OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE`).** Tiered V30/V60 safe card-speed cap `<= 400 Mbps` (`cardspeed400_fx3_v1`: `c36` check, `c37` apply; `contrib/fx3/cardspeed400`). Allows `<= 400 Mbps` profiles (XAVC HS/S 4K up to 280M/300M, XAVC S-I HD 89M–222M, XAVC S-I 4K 24p/25p/30p 240M–300M) on V30/V60 cards while keeping `500M–1200M` blocked. Targets FX3 7.02 (FX3A 2.02 is cleanly refused). Independent of open-gate states | **Yes: memory only** |
+| `cardspeed400_putback.cmd` | Puts the tiered `<= 400 Mbps` card-speed cap (`c38`) back to stock (`OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE`) | Yes: memory only |
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 

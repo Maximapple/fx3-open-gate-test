@@ -1,0 +1,638 @@
+{
+ "design": "cardspeed400_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3, firmware 7.02 (FX3A 2.02 cleanly refused by ELF-header guard)",
+ "title": "Tiered safe V30/V60 card-speed cap (<= 400 Mbps allowed on slower cards; 500M-1200M remain blocked by RateCheck::GetMediaTransferRateInh)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 NOT YET RUN ON PHYSICAL HARDWARE",
+ "generated_by": "build_cardspeed400_fx3.py",
+ "artifact_sha256": {
+  "libmpr.so": "9aeef3b9edb3d011c0c90cd2387b3a47bd3b506ebfa57be39ad1a9729771b57c"
+ },
+ "function": {
+  "va": "0x103c88",
+  "size": 604,
+  "file_off": "0x103c88"
+ },
+ "compare_helper": "0x103c68",
+ "data_delta": "0x10000",
+ "sites": [
+  {
+   "va": "0x103e48",
+   "file_off": "0x103e48",
+   "len": 4,
+   "stock": "00328052",
+   "new": "000f8052",
+   "label": "mov w0, #0x190 -> mov w0, #0x78 (rateClass 3: 400 -> 120 Mbps V30 threshold)"
+  },
+  {
+   "va": "0x103e58",
+   "file_off": "0x103e58",
+   "len": 4,
+   "stock": "e1179f1a",
+   "new": "21008052",
+   "label": "cset w1, eq -> mov w1, #1 (rateClass 3: accept V30 UHS-I as well as UHS-II)"
+  }
+ ],
+ "data_sites": [
+  {
+   "va": "0x307891",
+   "file_off": "0x2f7891",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_4K 24p 240M (vq=15, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x3078a9",
+   "file_off": "0x2f78a9",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_4K 30p 300M (vq=16, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x3078c1",
+   "file_off": "0x2f78c1",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_4K 25p 250M (vq=20, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x307ae9",
+   "file_off": "0x2f7ae9",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_FHD 60p 222M (vq=51, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x307b01",
+   "file_off": "0x2f7b01",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_FHD 50p 185M (vq=50, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x307b19",
+   "file_off": "0x2f7b19",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_FHD 24p  89M (vq=47, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x307b31",
+   "file_off": "0x2f7b31",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_FHD 30p 111M (vq=49, dual=0): rateClass 4 -> 3"
+  },
+  {
+   "va": "0x307b49",
+   "file_off": "0x2f7b49",
+   "len": 1,
+   "stock": "04",
+   "new": "03",
+   "label": "Normal_AVC_Intra_FHD 25p  93M (vq=48, dual=0): rateClass 4 -> 3"
+  }
+ ],
+ "guard": {
+  "va": "0x103c68",
+  "file_off": "0x103c68",
+  "len": 636,
+  "stock": "5f1c0072800000541f00016be0279f1ac0035fd61f00016be0879f1ac0035fd6ff8309d1001c005304040151fd7bbca9841c00539f640071fd030091f35301a9f55b02a9f71b00f97f0000b989010054008080525f00003974008052600000b9f55b42a9e003142af35341a9f71b40f9fd7bc4a8ff830991c0035fd6f50301aaa1630891f30303aaf60302aa83e8fd97f403002ac000003400808052df02003974018052600200b9eeffff17a09241b9a3030191023880d2e10315aac0030034e00303aa29dffd97d4e1fd97f503002a40008052b703089101028052a013083980628452b50f02b9b5060051a003047920008052bf170839a0070479a07f42b9bf1b0839a00b02b9e00317aabf1f083913fdff97bf160071880a0054400e00d00030129100487538610000102088208b00001fd6e00303aa0cdffd97cbe8fd97e3ffff17a17f42b902008052000a8052acffff971f1c00726100005400008152600200b920008052c00200392000805201038052bf170839a013083980628452bf1b0839a0030479e0018052bf1f0839a0070479c0024039b40b02b9a00f02b9600240b9bf1702b9a01302b9e00317aaebfcff97abffff17a17f42b922008052000f80528fffff971f1c0072c1fcff5400008252e3ffff17a17f42b9220080520032805287ffff97a10345793f100071e1179f1a1f00016a6100005400008452600200b9df020039d9ffff17a17f42b922008052004b80527affff97a10345793f100071e1179f1a1f00016ac1feff5400008852f3ffff17a17f42b922008052c0a880526fffff971f1c0072c1fdff5400009052ebffff172200805280518152a17f42b9f8ffff1700808052df02003974008052600200b9bdffff17",
+  "about": "compare helper and RateCheck::GetMediaTransferRateInh (bytes at our two code sites excluded; full-bypass cardspeed sites 0x103dc8/0x103e68 are guarded stock)"
+ },
+ "data_guards": [
+  {
+   "va": "0x307858",
+   "file_off": "0x2f7858",
+   "len": 120,
+   "stock": "1100000000000000000400001100000000000000010500001300000000000000000400001300000000000000010500000f00000003000000000400000f0000000300000001050000100000000200000000040000100000000200000001050000140000000200000000040000140000000200000001050000",
+   "about": "RateCheck Normal_AVC_Intra_4K table (10 rows x 12 bytes)"
+  },
+  {
+   "va": "0x307ae0",
+   "file_off": "0x2f7ae0",
+   "len": 120,
+   "stock": "3300000000000000000400003300000000000000010500003200000000000000000400003200000000000000010500002f00000003000000000400002f0000000300000001050000310000000200000000040000310000000200000001050000300000000200000000040000300000000200000001050000",
+   "about": "RateCheck Normal_AVC_Intra_FHD table (10 rows x 12 bytes)"
+  }
+ ],
+ "elf_header": {
+  "stock": "7f454c460201010300000000000000000300b70001000000b038080000000000400000000000000010a435000000000000000000400038000500400019001800"
+ },
+ "verify": {
+  "ok": true,
+  "method": "Full RateCheck::GetMediaTransferRateInh + getMediaTransferRateCheckType_* execution in Unicorn ARM64 across Class 10 / V30 / V60 / V90 / CFexpress",
+  "cases": 71,
+  "rows": [
+   [
+    "XAVC S 4K 24p 100M",
+    100,
+    "c10",
+    "0x1000",
+    "0x1000"
+   ],
+   [
+    "XAVC S 4K 24p 100M",
+    100,
+    "v30",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 24p 100M",
+    100,
+    "v60",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 24p 100M",
+    100,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 60p 200M",
+    200,
+    "c10",
+    "0x1000",
+    "0x1000"
+   ],
+   [
+    "XAVC S 4K 60p 200M",
+    200,
+    "v30",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 60p 200M",
+    200,
+    "v60",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 60p 200M",
+    200,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 120p 280M",
+    280,
+    "c10",
+    "0x2000",
+    "0x2000"
+   ],
+   [
+    "XAVC S 4K 120p 280M",
+    280,
+    "v30",
+    "0x2000",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 120p 280M",
+    280,
+    "v60",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S 4K 120p 280M",
+    280,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC HS 4K 120p 280M",
+    280,
+    "c10",
+    "0x2000",
+    "0x2000"
+   ],
+   [
+    "XAVC HS 4K 120p 280M",
+    280,
+    "v30",
+    "0x2000",
+    "0x0"
+   ],
+   [
+    "XAVC HS 4K 120p 280M",
+    280,
+    "v60",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC HS 4K 120p 280M",
+    280,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 24p 89M",
+    89,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I HD 24p 89M",
+    89,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 24p 89M",
+    89,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 24p 89M",
+    89,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 25p 93M",
+    93,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I HD 25p 93M",
+    93,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 25p 93M",
+    93,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 25p 93M",
+    93,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 30p 111M",
+    111,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I HD 30p 111M",
+    111,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 30p 111M",
+    111,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 30p 111M",
+    111,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 50p 185M",
+    185,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I HD 50p 185M",
+    185,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 50p 185M",
+    185,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 50p 185M",
+    185,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 60p 222M",
+    222,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I HD 60p 222M",
+    222,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 60p 222M",
+    222,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I HD 60p 222M",
+    222,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 24p 240M",
+    240,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I 4K 24p 240M",
+    240,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 24p 240M",
+    240,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 24p 240M",
+    240,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 25p 250M",
+    250,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I 4K 25p 250M",
+    250,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 25p 250M",
+    250,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 25p 250M",
+    250,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 30p 300M",
+    300,
+    "c10",
+    "0x4000",
+    "0x2000"
+   ],
+   [
+    "XAVC S-I 4K 30p 300M",
+    300,
+    "v30",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 30p 300M",
+    300,
+    "v60",
+    "0x4000",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 30p 300M",
+    300,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 50p 500M",
+    500,
+    "c10",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 50p 500M",
+    500,
+    "v30",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 50p 500M",
+    500,
+    "v60",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 50p 500M",
+    500,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 60p 600M",
+    600,
+    "c10",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 60p 600M",
+    600,
+    "v30",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 60p 600M",
+    600,
+    "v60",
+    "0x4000",
+    "0x4000"
+   ],
+   [
+    "XAVC S-I 4K 60p 600M",
+    600,
+    "v90",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "S&Q S-I 4K 24p@120fps (1200M)",
+    1200,
+    "v30",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 24p@120fps (1200M)",
+    1200,
+    "v60",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 24p@120fps (1200M)",
+    1200,
+    "v90",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 24p@120fps (1200M)",
+    1200,
+    "cfx",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "S&Q S-I 4K 30p@120fps (1200M)",
+    1200,
+    "v30",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 30p@120fps (1200M)",
+    1200,
+    "v60",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 30p@120fps (1200M)",
+    1200,
+    "v90",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "S&Q S-I 4K 30p@120fps (1200M)",
+    1200,
+    "cfx",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "XAVC S-I 4K 24p dual=1",
+    240,
+    "v30",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "XAVC S-I 4K 24p dual=1",
+    240,
+    "v60",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "XAVC S-I 4K 24p dual=1",
+    240,
+    "v90",
+    "0x8000",
+    "0x8000"
+   ],
+   [
+    "XAVC S-I 4K 24p dual=1",
+    240,
+    "cfx",
+    "0x0",
+    "0x0"
+   ],
+   [
+    "Unknown S-I 4K setting",
+    0,
+    "v30",
+    "0x400",
+    "0x400"
+   ],
+   [
+    "Unknown S-I 4K setting",
+    0,
+    "v60",
+    "0x400",
+    "0x400"
+   ],
+   [
+    "Unknown S-I 4K setting",
+    0,
+    "cfx",
+    "0x400",
+    "0x400"
+   ]
+  ]
+ },
+ "while_applied": [
+  "<= 400 Mbps profiles (XAVC HS/S 4K up to 280M/300M, XAVC S-I HD 89M-222M, XAVC S-I 4K 24p/25p/30p 240M-300M) pass on V30 and V60 cards",
+  "Class 10 cards (rate <= 120 Mbps) remain blocked for rateClass >= 2 (>= 100M/200M+)",
+  "500M-1200M profiles (XAVC S-I 4K 50p 500M, 60p 600M, S&Q 4K 120p 1000M-1200M, dual-slot) remain blocked by the camera's own speed check",
+  "unknown settings missing from Sony's tables remain blocked (0x400)"
+ ]
+}

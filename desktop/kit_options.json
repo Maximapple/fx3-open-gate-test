@@ -187,6 +187,20 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "Card-speed safe cap <= 400 Mbps (V30/V60, offline-emulated)",
+   "args": [
+    "cardspeed400"
+   ],
+   "text": "OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE. Targets FX3 7.02 libmpr.so (FX3A 2.02 is cleanly refused). Allows <= 400 Mbps profiles (XAVC HS/S 4K up to 280M/300M, XAVC S-I HD 89M-222M, XAVC S-I 4K 24p/25p/30p 240M-300M) on V30/V60 cards while keeping 500M-1200M blocked. Independent of open-gate states."
+  },
+  {
+   "name": "Put back card-speed safe cap <= 400 Mbps",
+   "args": [
+    "cardspeed400-putback"
+   ],
+   "text": "Puts the tiered card-speed cap back to stock (c38)."
   }
  ],
  "choices": [],

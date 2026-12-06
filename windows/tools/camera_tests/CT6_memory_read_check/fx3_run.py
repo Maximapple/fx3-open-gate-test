@@ -139,9 +139,13 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # c36 / c37 / c38: tiered V30/V60 safe card-speed cap <= 400 Mbps (cardspeed400_fx3_v1; OFFLINE-EMULATED ONLY - NOT YET RUN ON PHYSICAL HARDWARE; targets FX3 7.02, FX3A 2.02 is cleanly refused by ELF-header guard)
+    "c36": ("libJit_fx3_c36.so", "a6b9d3d969080fa82a2d146d4a11ff0f066452f383148dd8dda3986739af396b", "check (read-only) cardspeed400_fx3_v1: code + data guards and all 10 sites, no write"),
+    "c37": ("libJit_fx3_c37.so", "cd91ec7b455d02d3868305c2aa22cc2e9543d0a3ed791db91073da2869eb817d", "apply cardspeed400_fx3_v1 (allow <= 400 Mbps on V30/V60; keep 500M-1200M blocked; OFFLINE-EMULATED ONLY)"),
+    "c38": ("libJit_fx3_c38.so", "da35c406b3dcdc15f4c51324fea8ee4fdab1ddd705be9c07d0ff94f4b6b24d9f", "put back cardspeed400_fx3_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "c": 3800}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
