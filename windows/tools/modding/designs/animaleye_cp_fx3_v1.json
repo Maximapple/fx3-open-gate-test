@@ -1,0 +1,47 @@
+{
+ "design": "animaleye_cp_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3 (7.02) / ILME-FX3A (2.02)",
+ "kind": "ram_words",
+ "artifact": "nflasha8/cpapp-b.bin",
+ "artifact_sha256": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba",
+ "title": "Animal Eye AF in video (coprocessor CameraParamImpl::vfn2 movie gate bypass)",
+ "sites": [
+  {
+   "ram_address": "0x784342",
+   "old": "28b903f0",
+   "new": "05e003f0",
+   "what": "Camera::FC_Sync::CameraParamImpl::vfn2: cbnz r0, #0x784350 -> b #0x784350 (keep CameraParam[+0xe]=0 in movie mode)"
+  },
+  {
+   "ram_address": "0x784362",
+   "old": "08b10025",
+   "new": "01e00025",
+   "what": "Camera::FC_Sync::CameraParamImpl::vfn2: cbz r0, #0x784368 -> b #0x784368 (skip forced HUMAN target override in movie mode)"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x784332",
+   "bytes": "0c0003f029f8016800240a6c00219047",
+   "what": "CameraParamImpl::vfn2 pre-check sequence before 0x784342"
+  },
+  {
+   "ram_address": "0x784346",
+   "bytes": "21f80168c96c8847044688f80e4003f0",
+   "what": "CameraParamImpl::vfn2 sequence between 0x784342 and 0x784356"
+  },
+  {
+   "ram_address": "0x784356",
+   "bytes": "19f804462068c16c20468847",
+   "what": "CameraParamImpl::vfn2 FaceParamImpl::vfn19(movie?) call before 0x784362"
+  },
+  {
+   "ram_address": "0x784366",
+   "bytes": "0fe0206801210125026c2046904740b9",
+   "what": "CameraParamImpl::vfn2 isTarget(1=ANIMAL) check after 0x784362"
+  }
+ ],
+ "note": "Statically verified in cpapp-b.bin and emulated in Unicorn. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.",
+ "restore": "put back words with A17, or a cold boot (battery out for 10 seconds)"
+}

@@ -139,9 +139,15 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # Animal Eye AF in video (A16/A17 = cpapp-b.bin CameraParamImpl::vfn2 movie gate bypass; A19/A20 = appFw.so feature matrix + HAITA count;
+    # OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+    "A16": ("libJit_fx3_AE16.so", "276e956d12b02a9ef6c9fdb39736d9cd41523a8ca31e049fadf8572d88e9594f", "apply Animal Eye AF in video coprocessor bypass animaleye_cp_fx3_v1 (CameraParamImpl::vfn2)"),
+    "A17": ("libJit_fx3_AE17.so", "4fe5bde4dcc1547d80339fb5a13be588cda20d11674410a6696d2310ed0c286a", "put back Animal Eye AF in video coprocessor bypass animaleye_cp_fx3_v1"),
+    "A19": ("libJit_fx3_AE19.so", "962e071dbf5deeb661c7070b586e3f580508fc5664519a3d7ae1b8b6b84c2487", "apply Animal Eye AF in video appFw.so patch animaleye_appfw_fx3_v1 (feature matrix + HAITA MOVIE count)"),
+    "A20": ("libJit_fx3_AE20.so", "81dec63e84a96dbd4f29bfc65e60fda2982a0e08d08760746c0856dc4305fe00", "put back Animal Eye AF in video appFw.so patch animaleye_appfw_fx3_v1"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "A": 2100, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition

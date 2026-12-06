@@ -1,0 +1,93 @@
+{
+ "design": "animaleye_appfw_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3 (7.02) / ILME-FX3A (2.02)",
+ "kind": "appfw_data",
+ "library": "appFw.so",
+ "artifact_sha256": {
+  "appFw.so": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+ },
+ "title": "Animal Eye AF in video (appFw.so feature matrix + HAITA MOVIE exclusion count)",
+ "lm_sites": [
+  {
+   "file_off": "0x2f9a130",
+   "old": "01000000",
+   "new": "00000000",
+   "what": "PRM_FEATURE_MANAGER_animal_eye_af_in_movie[PRODUCT_MODEL_ALCIN_UUD]: NOT_SUPPORT (1) -> SUPPORT (0)"
+  }
+ ],
+ "lm_guards": [
+  {
+   "file_off": "0x0",
+   "bytes": "7f454c46020101030000000000000000",
+   "what": "appFw.so ELF64 header"
+  },
+  {
+   "file_off": "0x16f0e70",
+   "bytes": "e08601d001a880b940c500d000600491",
+   "what": "PRM_FEATURE_MANAGER_animal_eye_af_in_movie getter entry"
+  },
+  {
+   "file_off": "0x2f9a108",
+   "bytes": "00000000000000000100000000000000",
+   "what": "feature matrix row prefix before 0x2f9a118"
+  },
+  {
+   "file_off": "0x2f9a118",
+   "bytes": "00000000010000000000000000000000",
+   "what": "feature matrix entries [0..3] before YT/GL"
+  },
+  {
+   "file_off": "0x2f9a128",
+   "bytes": "0100000000000000",
+   "what": "feature matrix entries [4..5] before ALCIN_UUD"
+  },
+  {
+   "file_off": "0x2f9a134",
+   "bytes": "00000000000000000000000001000000",
+   "what": "feature matrix entries after ALCIN_UUD"
+  },
+  {
+   "file_off": "0x3283f18",
+   "bytes": "000000000d3600000e36000000000000",
+   "what": "HAITA rule 0x3d8bde8 MOVIE action table (inhibit 0x360d, transition 0x360e)"
+  }
+ ],
+ "ld_sites": [
+  {
+   "va": "0x3dce3c0",
+   "file_off": "0x3dbe3c0",
+   "old": "01000000",
+   "new": "00000000",
+   "what": "HAITA rule 0x3d8bde8 MOVIE action count: 1 -> 0 (stops general_shooting_mode=MOVIE from inhibiting 0x360d)"
+  }
+ ],
+ "ld_guards": [
+  {
+   "va": "0x3d8bdf0",
+   "file_off": "0x3d7bdf0",
+   "bytes": "850500000c010000",
+   "what": "HAITA rule 0x3d8bde8 target=0x585 src=0x10c (non-relocated)"
+  },
+  {
+   "va": "0x3dce3b0",
+   "file_off": "0x3dbe3b0",
+   "bytes": "0100000000000000",
+   "what": "adjacent HAITA action count before 0x3dce3b8 (non-relocated)"
+  },
+  {
+   "va": "0x3dce3c4",
+   "file_off": "0x3dbe3c4",
+   "bytes": "00000000",
+   "what": "upper 32-bit zero padding of 0x3dce3c0 count word (non-relocated)"
+  },
+  {
+   "va": "0x3dce3d0",
+   "file_off": "0x3dbe3d0",
+   "bytes": "0100000000000000",
+   "what": "adjacent HAITA action count after 0x3dce3c8 (non-relocated)"
+  }
+ ],
+ "note": "Statically verified in appFw.so and emulated in Unicorn. Apply and putback should run with the dial on stills. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.",
+ "restore": "put back with A20 while dial is on stills, or a cold boot (battery out for 10 seconds)"
+}

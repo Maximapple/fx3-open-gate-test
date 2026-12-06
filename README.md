@@ -57,6 +57,8 @@
 | `playback_fix_putback.cmd` | Puts the playback step back | Yes: memory only |
 | `ddxbase_apply.cmd` | **Optional, offline-emulated only (NOT yet run on a physical FX3 / FX3A).** Open-gate dead/hot-pixel fix (`ddxbase_fx3_v1`: `b15` check, `a16` cave, `b16` commit word). Can also be combined via `--ddxbase` | **Yes: memory only** |
 | `ddxbase_putback.cmd` | Puts `ddxbase_fx3_v1` back (`b17` commit word first, then `a17` cave zeroed) | Yes: memory only |
+| `animal_eye_af_apply.cmd` | **Optional, OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.** Enables Animal Eye AF in movie mode (`A16` in `cpapp-b.bin` + `A19` in `appFw.so`, with `--animal-eye-af` also combinable with any open-gate launcher). Run with dial on stills | **Yes: memory only** |
+| `animal_eye_af_putback.cmd` | Puts the Animal Eye AF steps back (`A20`, `A17`) while the dial is on stills | Yes: memory only |
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 

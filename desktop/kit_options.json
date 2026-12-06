@@ -187,6 +187,20 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "Animal Eye AF in video (offline-emulated, not run)",
+   "args": [
+    "animal-eye-af"
+   ],
+   "text": "Enable Animal Eye AF in movie mode (A16 cpapp-b.bin + A19 appFw.so; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE). Dial on stills; works standalone or with open gate."
+  },
+  {
+   "name": "Put back Animal Eye AF in video",
+   "args": [
+    "animal-eye-af-putback"
+   ],
+   "text": "Put Animal Eye AF in video back to stock (A20, A17) while the dial is on stills."
   }
  ],
  "choices": [],
@@ -238,6 +252,14 @@
    ],
    "default": false,
    "text": "Combine ddxbase_fx3_v1 (b15/a16/b16 apply, b17/a17 put back) with an open-gate apply/put back. Offline-emulated only; NOT yet run on a physical FX3 / FX3A."
+  },
+  {
+   "name": "Animal Eye AF in video (offline-emulated)",
+   "args": [
+    "--animal-eye-af"
+   ],
+   "default": false,
+   "text": "Combine Animal Eye AF in movie mode (A16 + A19 on apply; A20 + A17 on put back; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE) with an apply/put back. Dial on stills."
   }
  ],
  "extra": [
@@ -248,7 +270,8 @@
   "--nrv-off",
   "--nrs-off",
   "--lim28-off",
-  "--ddxbase"
+  "--ddxbase",
+  "--animal-eye-af"
  ],
  "modes": [
   {

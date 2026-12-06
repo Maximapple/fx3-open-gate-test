@@ -7,7 +7,8 @@
   python fx3_apply.py apply4224   [--no-screen] [--no-meta | --rate300] [--dry-run]     the 4224x2816 state (NOT RUN ON A CAMERA YET)
   python fx3_apply.py putback4224 [--no-screen] [--rate300] [--dry-run]
   python fx3_apply.py realrows | realrows-putback [--no-screen] [--no-si] [--no-meta] [--dry-run]   its sensor step alone, into the 3840x2560 file
-  every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
+  python fx3_apply.py animal-eye-af | animal-eye-af-putback [--dry-run]                  Animal Eye AF in video (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+  every one also takes --selftest (each step's self-test, nothing sent), --replug, --movie-check and --animal-eye-af (below)
 
 ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
 USB drive, no unplugging between steps. An apply (and screen, playback) starts that session with the kit's READ-ONLY check (check_readonly's
@@ -107,10 +108,13 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
-         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
+         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17"),
+         # Animal Eye AF in video (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+         "animal-eye-af": ("A16", "A19"), "animal-eye-af-putback": ("A20", "A17")}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
+ANIMAL_EYE_STATES = ("animal-eye-af", "animal-eye-af-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -397,6 +401,7 @@ def main():
     ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrs (Y16/Y17, or Z16/Z17 with --lim28-off) in video")
     ap.add_argument("--lim28-off", action="store_true", help="disable high-ISO LIM28 spatial limiter (U16/U17, or Z16/Z17 with --nrs-off/--nr-off)")
     ap.add_argument("--ddxbase", action="store_true", help="with an open-gate apply/putback: include ddxbase_fx3_v1 open-gate dead/hot-pixel fix (b15/a16/b16 apply, b17/a17 putback; offline-emulated only, NOT yet run on a physical FX3 / FX3A)")
+    ap.add_argument("--animal-eye-af", action="store_true", help="enable Animal Eye AF in video (A16/A17 cpapp-b.bin + A19/A20 appFw.so; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE; dial on stills)")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
@@ -415,8 +420,8 @@ def main():
     if a.ddxbase and not state:
         raise SystemExit("--ddxbase goes with an open-gate apply or put back (use ddxbase / ddxbase-putback standalone). Nothing was sent.")
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
-    if any_nr and a.what == "ddxbase-check":
-        raise SystemExit("ddxbase-check is read-only; NR flags apply to write forms only. Nothing was sent.")
+    if (any_nr or a.animal_eye_af) and a.what == "ddxbase-check":
+        raise SystemExit("ddxbase-check is read-only; NR and Animal Eye AF flags apply to write forms only. Nothing was sent.")
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
@@ -429,7 +434,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "animal-eye-af")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -437,6 +442,9 @@ def main():
     elif any_nr:
         extra_nr = nr_steps(applying, a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=False)
         steps = steps + extra_nr if applying else extra_nr + steps
+    if a.animal_eye_af and a.what not in ANIMAL_EYE_STATES:
+        extra_ae = STEPS["animal-eye-af"] if applying else STEPS["animal-eye-af-putback"]
+        steps = steps + extra_ae if applying else extra_ae + steps
     closing = a.what in APPLIES or a.what == "screen"  # the closing read-only session in Movie: only after the open-gate or screen steps
     new_state = a.what in ("apply4224", "realrows")
     for k in steps:                                  # every library must be the pinned one before anything starts
@@ -503,6 +511,9 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
+    elif a.what == "animal-eye-af":
+        say("ANIMAL EYE AF IN VIDEO: OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE (verified by static analysis and Unicorn emulation).")
+        say("  Steps A16 (cpapp-b.bin) and A19 (appFw.so). Works standalone or together with open gate.")
     elif a.what in DDX_STATES:
         pass
     elif applying:
@@ -512,6 +523,8 @@ def main():
         say("  (use --only-24p for the earlier sensor step, 24p and NTSC only).")
     else:
         say("It has to follow an apply of this kit.")
+    if a.animal_eye_af and a.what != "animal-eye-af":
+        say("Animal Eye AF in video (%s): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE." % ", ".join(k for k in steps if k.startswith("A")))
     say("A cold boot (battery out for 10 seconds) returns the camera to stock. On the A7S III the power switch did too:")
     say("so KEEP THE CAMERA SWITCHED ON from now until the script says it is finished.")
     if a.what in ("playback", "playback-putback"):
@@ -572,6 +585,9 @@ def main():
     if any(k in ("a16", "b16", "a17", "b17") for k in steps):
         say("Open-gate dead/hot-pixel fix (ddxbase_fx3_v1) %s. Put back with ddxbase-putback or a 10-second battery pull."
             % ("applied" if applying else "put back"))
+    if any(k.startswith("A") for k in steps):
+        say("Animal Eye AF in video %s: %s (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE). A cold boot (battery out for 10 seconds) or animal-eye-af-putback (with dial on stills) returns it to stock."
+            % ("applied" if applying else "put back", ", ".join(k for k in steps if k.startswith("A"))))
     if a.what == "apply4224":
         say("THE 4224x2816 STATE. Record a few seconds in XAVC HS 4K at 24p first, stop, and check the clip on a computer; then XAVC S 4K.")
         say("  Expected: a 4224 x 2816 file, the central 4224 x 2816 of the sensor pixel for pixel, at the record setting's bit rate%s;"

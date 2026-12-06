@@ -35,6 +35,7 @@ import hashlib
 import json
 import os
 import struct
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -180,7 +181,9 @@ WORD_REGIONS = {"outsz2560_fx3_v1": ((SIZE_TABLE,), ()),
                 "nrslim28off_fx3_v1": (((0x1A45770, 0x1A45774),), ((0x8014A4, 0x8014B4), (0x801674, 0x801684), (0x1A45774, 0x1A45778))),
                 # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1: cave in dead-zero .text tail + single atomic commit word)
                 "ddxbase_fx3_cave_v1": (((0xACAF40, 0xACAFDC),), ((0xACAF30, 0xACAF40), (0xACAFDC, 0xACAFEC))),
-                "ddxbase_fx3_commit_v1": (((0x79655C, 0x796560),), ((0x79654C, 0x79655C), (0x796560, 0x796570)))}
+                "ddxbase_fx3_commit_v1": (((0x79655C, 0x796560),), ((0x79654C, 0x79655C), (0x796560, 0x796570))),
+                # Animal Eye AF in video (CameraParamImpl::vfn2 movie gate bypass in cpapp-b.bin)
+                "animaleye_cp_fx3_v1": (((0x784342, 0x784346), (0x784362, 0x784366)), ((0x784332, 0x784376),))}
 
 
 def words_header(name="outsz2560_fx3_v1"):
@@ -191,7 +194,8 @@ def words_header(name="outsz2560_fx3_v1"):
     site_regions, guard_only = WORD_REGIONS[name]
     within = lambda a, n, regions: any(lo <= a and a + n <= hi for lo, hi in regions)
     inside = lambda a, n: within(a, n, site_regions)
-    assert sites and all(len(o) == len(n) == 4 and o != n and a % 4 == 0 and inside(a, 4) for a, o, n in sites)
+    align = 2 if name == "animaleye_cp_fx3_v1" else 4
+    assert sites and all(len(o) == len(n) == 4 and o != n and a % align == 0 and inside(a, 4) for a, o, n in sites)
     assert guards and all(0 < len(b) <= 16 and within(a, len(b), site_regions + guard_only) for a, b in guards)
     if "artifact_sha256" in d:                           # a design of words inside the loaded image (or zero-init BSS): every byte matches
         image = fw_bytes("nflasha8/cpapp-b.bin")
@@ -374,7 +378,100 @@ def ad_header(name="avdec8k_fx3_v1"):
     return len(code), len(data), hashlib.sha256(page).hexdigest()[:16]
 
 
+def mp_appfw_data_header(name="animaleye_appfw_fx3_v1"):
+    """An appFw.so data/table design (MP_LD) covering both PT_LOAD #0 (mp_lm) and PT_LOAD #1 (mp_ld + mp_ld_foff).
+    Asserts none of the mp_ld entries overlap any ELF relocation in .rela.dyn."""
+    d = json.loads((DES / f"{name}.json").read_text(encoding="utf8"))
+    av, lib = fw_bytes("nflasha3/av-cam.bin"), fw_bytes("nflasha15/lib/appFw.so")
+    assert d["kind"] == "appfw_data" and d["library"] == "appFw.so"
+    assert d["artifact_sha256"] == {"appFw.so": hashlib.sha256(lib).hexdigest()}
+    g_av = [(UNIT + 0x20, av[UNIT + 0x20:UNIT + 0x30]), (CLIP + 0x50, av[CLIP + 0x50:CLIP + 0x60])]
+    assert struct.unpack("<4I", g_av[0][1]) == (0x486, 0x474, 0x477, 0x47A) and struct.unpack("<4I", g_av[1][1]) == (1, 3840, 2160, 23)
+    phoff, phentsize, phnum = struct.unpack_from("<Q", lib, 0x20)[0], *struct.unpack_from("<HH", lib, 0x36)
+    loads = []
+    dyn_off = dyn_sz = None
+    for k in range(phnum):
+        p = struct.unpack_from("<IIQQQQQQ", lib, phoff + k * phentsize)
+        if p[0] == 1:
+            loads.append(p)
+        elif p[0] == 2:
+            dyn_off, dyn_sz = p[2], p[5]
+    assert len(loads) >= 2 and loads[0][2] == 0 and loads[0][3] == 0
+    mapped0 = (loads[0][5] + 0xFFF) & ~0xFFF
+    assert mapped0 == 0x3D10000
+    load1_off, load1_va, load1_filesz = loads[1][2], loads[1][3], loads[1][5]
+    ld_delta = load1_va - load1_off
+    assert ld_delta == 0x10000
+
+    rela_va = relasz = None
+    for o in range(dyn_off, dyn_off + dyn_sz, 16):
+        tag, val = struct.unpack_from("<qQ", lib, o)
+        if tag == 0:
+            break
+        if tag == 7:
+            rela_va = val
+        elif tag == 8:
+            relasz = val
+    assert rela_va is not None and relasz is not None
+    relocs = [struct.unpack_from("<Q", lib, o)[0] for o in range(rela_va, rela_va + relasz, 24)]
+
+    lm_rows = []
+    for s in d["lm_sites"]:
+        off, old, new = int(s["file_off"], 16), bytes.fromhex(s["old"]), bytes.fromhex(s["new"])
+        assert 0 < len(old) == len(new) <= 16 and old != new and off + len(old) <= mapped0 and lib[off:off + len(old)] == old
+        lm_rows.append((off, 1, old, new))
+    for g in d["lm_guards"]:
+        off, b = int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        assert 0 < len(b) <= 16 and off + len(b) <= mapped0 and lib[off:off + len(b)] == b
+        lm_rows.append((off, 0, b, b""))
+    lm_rows.sort()
+    assert all(lm_rows[k][0] + len(lm_rows[k][2]) <= lm_rows[k + 1][0] for k in range(len(lm_rows) - 1)), "mp_lm entries overlap"
+
+    ld_rows = []
+    for s in d["ld_sites"]:
+        va, foff, old, new = int(s["va"], 16), int(s["file_off"], 16), bytes.fromhex(s["old"]), bytes.fromhex(s["new"])
+        assert va - foff == ld_delta and load1_off <= foff and foff + len(old) <= load1_off + load1_filesz
+        assert 0 < len(old) == len(new) <= 16 and old != new and lib[foff:foff + len(old)] == old
+        ld_rows.append((va, foff, 1, old, new))
+    for g in d["ld_guards"]:
+        va, foff, b = int(g["va"], 16), int(g["file_off"], 16), bytes.fromhex(g["bytes"])
+        assert va - foff == ld_delta and load1_off <= foff and foff + len(b) <= load1_off + load1_filesz
+        assert 0 < len(b) <= 16 and lib[foff:foff + len(b)] == b
+        ld_rows.append((va, foff, 0, b, b""))
+    ld_rows.sort()
+    assert all(ld_rows[k][0] + len(ld_rows[k][3]) <= ld_rows[k + 1][0] for k in range(len(ld_rows) - 1)), "mp_ld entries overlap"
+    for va, foff, kind, old, _ in ld_rows:
+        assert not any(r < va + len(old) and va < r + 8 for r in relocs), f"mp_ld entry {hex(va)} overlaps a .rela.dyn relocation"
+
+    h16 = lambda b: hx(b.ljust(16, b"\0"))
+    avs = sorted((a, 0, b, b"") for a, b in g_av)
+    first = avs[0][0] & ~0xFFF
+    span = ((max(a + len(b) for a, _, b, _ in avs) - first) + 0xFFF) & ~0xFFF
+    out = [f"/* Generated by helper_fx3/gen_fx3_write.py from modding/designs/{name}.json (FX3 7.02). Do not edit. */",
+           "/* appFw.so %s... (7.02). kind 1: a site of the design; kind 0: a guard, bytes that must be as in the file. */" % d["artifact_sha256"]["appFw.so"][:16],
+           '#define MP_DESIGN "%s"' % name,
+           '#define MP_LIB "appFw.so"                 /* the mp_lm and mp_ld tables are in appFw.so */',
+           "#define MP_AV_FIRST 0x%xUL                 /* av-cam.bin: two guards only, nothing written there */" % first,
+           "#define MP_AV_BYTES 0x%xUL" % span,
+           "#define MP_LD 1                            /* a table of sites in appFw.so's data segment, addressed by virtual address */",
+           "struct mp_site { u32 off; u8 len; u8 kind; u8 stock[16]; u8 changed[16]; };",
+           "static const struct mp_site mp_av[] = {      /* av-cam.bin: file offsets */"]
+    out += ["    { 0x%x, %d, %d, { %s }, { %s } }," % (a, len(o), kind, h16(o), h16(n)) for a, kind, o, n in avs]
+    out += ["};", "static const struct mp_site mp_lm[] = {      /* appFw.so, first segment: file offsets (= virtual addresses) */"]
+    out += ["    { 0x%x, %d, %d, { %s }, { %s } }," % (a, len(o), kind, h16(o), h16(n)) for a, kind, o, n in lm_rows]
+    out += ["};", "static const struct mp_site mp_ld[] = {      /* appFw.so, data segment: virtual addresses (file offsets in mp_ld_foff) */"]
+    out += ["    { 0x%x, %d, %d, { %s }, { %s } }," % (va, len(o), kind, h16(o), h16(n)) for va, _, kind, o, n in ld_rows]
+    out += ["};", "static const volatile u32 mp_ld_foff[] = { %s };      /* the file offset of each mp_ld entry */" % ", ".join("0x%x" % r[1] for r in ld_rows)]
+    write_utf8_lf(OUT / f"expected_mp_{name}.h", "\n".join(out) + "\n")
+    return {"lm_sites": sum(r[1] == 1 for r in lm_rows), "lm_guards": sum(r[1] == 0 for r in lm_rows),
+            "ld_sites": sum(r[2] == 1 for r in ld_rows), "ld_guards": sum(r[2] == 0 for r in ld_rows)}
+
+
 if __name__ == "__main__":
+    if "--only-animaleye" in sys.argv:
+        print("words header animaleye_cp_fx3_v1:", words_header("animaleye_cp_fx3_v1"))
+        print("mp header, Animal Eye AF appFw.so:", mp_appfw_data_header("animaleye_appfw_fx3_v1"))
+        sys.exit(0)
     print("sites header:", sites_header())
     print("words header:", words_header())
     print("mp header:", mp_header())
@@ -396,3 +493,5 @@ if __name__ == "__main__":
     for n in ("ddxbase_fx3_cave_v1", "ddxbase_fx3_commit_v1"):
         print("   words header, ddxbase %s:" % n, words_header(n))
     print("   check header, ddxbase:", ddxbase_check_header())
+    print("   words header animaleye_cp_fx3_v1:", words_header("animaleye_cp_fx3_v1"))
+    print("   mp header, Animal Eye AF appFw.so:", mp_appfw_data_header("animaleye_appfw_fx3_v1"))
