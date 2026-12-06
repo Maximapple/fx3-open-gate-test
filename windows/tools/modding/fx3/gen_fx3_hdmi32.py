@@ -26,7 +26,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 CP_BASE = 0x108000
 CP_SHA256 = "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba"
 DRV_GLOBAL = 0x0127B520  # sensor control (0x127aff0) + 0x530: current drive mode ID (0x8c0/0x28c0 NTSC, 0x820/0x2820 PAL)
-PRO_CAVE_WINDOW = (0x00ACA960, 0x00ACAA80)  # strictly inside executable .text dead-zero tail (< 0xacb000 .rodata)
+PRO_CAVE_WINDOW = (0x00ACA960, 0x00ACAA90)  # strictly inside executable .text dead-zero tail (< 0xacb000 .rodata)
 PRO_PRE_GUARD = 0x00ACA950
 
 REPO = Path(__file__).resolve().parents[4]

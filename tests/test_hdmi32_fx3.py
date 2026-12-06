@@ -13,6 +13,7 @@ from pathlib import Path
 from unicorn import (
     UC_ARCH_ARM,
     UC_ARCH_ARM64,
+    UC_ERR_FETCH_PROT,
     UC_ERR_WRITE_PROT,
     UC_HOOK_CODE,
     UC_HOOK_INTR,
@@ -266,10 +267,10 @@ def apply_design_to_ram(ram: bytearray, design_name: str):
 
 def make_thumb_uc(ram: bytearray):
     mu = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
-    # Enforce XN on .rodata (0xacb000..0xed4000) so any code placement outside .text faults.
+    # Enforce XN on .rodata (0xacb000..0xed4000) and .data (>= 0xed4000) matching cpapp-b.bin MMU table 0x12812c.
     mu.mem_map(0x100000, 0xACB000 - 0x100000, UC_PROT_ALL)
     mu.mem_map(0xACB000, 0xED4000 - 0xACB000, UC_PROT_READ)
-    mu.mem_map(0xED4000, 0x1800000 - 0xED4000, UC_PROT_ALL)
+    mu.mem_map(0xED4000, 0x1800000 - 0xED4000, UC_PROT_READ | UC_PROT_WRITE)
     mu.mem_write(0x100000, bytes(ram[:0x1700000]))
     STACK, STUB, STOP = 0x20000000, 0x21000000, 0x22000000
     mu.mem_map(STACK, 0x20000)
@@ -326,6 +327,12 @@ class Hdmi32Fx3Tests(unittest.TestCase):
             hdr = (HELPER / f"expected_words_{d['design']}.h").read_text(encoding="utf8")
             self.assertIn(f'#define WORDS_DESIGN "{d["design"]}"', hdr)
             self.assertIn("#define WORDS_ORDERED 1", hdr)
+            if fname == "hdmi32_pro_fx3_v1.json":
+                c0, c1 = (int(x, 16) for x in d["summary"]["cave_range"])
+                self.assertGreaterEqual(c0, 0x00ACA960)
+                self.assertLessEqual(c1, 0x00ACAA90)
+                self.assertLess(c1, 0x00ACB000)
+                self.assertEqual(int(d["guards"][0]["ram_address"], 16), 0x00ACA950)
             seen = set()
             for s in d["sites"]:
                 a = int(s["ram_address"], 16)
@@ -504,6 +511,13 @@ class Hdmi32Fx3Tests(unittest.TestCase):
         ram = make_ram_from_designs(cpapp)
         apply_design_to_ram(ram, "hdmi32_pro_fx3_v1")
         mu, STACK, STUB, STOP = make_thumb_uc(ram)
+
+        # Verify XN=1 enforcement on .rodata (>= 0xacb000) catches any non-.text cave placement
+        for xn_target in (0x00ACB000, 0x00B5FB00):
+            mu_xn, _, _, STOP_XN = make_thumb_uc(ram)
+            with self.assertRaises(UcError) as ctx:
+                mu_xn.emu_start(xn_target | 1, STOP_XN, count=10)
+            self.assertEqual(ctx.exception.errno, UC_ERR_FETCH_PROT)
 
         # Test pillarbox_rect_3x2 directly @ cave_addr (first function in cave)
         rect_p = STUB + 0x900
