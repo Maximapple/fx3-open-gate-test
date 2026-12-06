@@ -1,0 +1,24 @@
+[1/12] h15 probe_127b520 on stock: READY, val_127b520=0x2820 decoded, 0 writes, O_RDONLY
+[2/12] h15 code-page mismatch refusal: PASS (0 data read)
+[3/12] h16 cave apply: 68 words written, Thumb-2 still 100% stock (78/78), h15 flags partial
+[4/12] k16 commit apply: 4 atomic 4B words written, h15 APPLIED, Thumb-2 suite 78/78 PASS
+[5/12] cpapp idempotency: re-running h16 + k16 writes 0 bytes
+[6/12] cpapp putback (k17 FIRST, h17 SECOND): bit-exact stock restored
+[7/12] cpapp refusals (204/204) & rollbacks (14/14): PASS
+[8/12] h36 check on stock: READY (0 writes, O_RDONLY)
+[9/12] h37 apply: 32 sites written in strict atomic order (cave -> L2-lvl -> sq-norm -> comb/clip/mp4/nrt)
+[10/12] h36 APPLIED + Unicorn AArch64 full matrix (comb1/2 + clip-info + sq-norm->l2-mp4 + NRT/Gyroflow + L2-lvl-avc): 745/745 PASS
+[11/12] h37 idempotency (0 writes) + h38 putback (reverse hook order, bit-exact stock): PASS
+[12/12] libmpr refusals (166/166) & rollbacks (64/64): PASS
+
+Built libraries:
+  libJit_fx3_h15.so    18544 B  sha256=94340c2e5b9da40de9aa4c7947178ddc5562954f6d9853deda31f20d8b5c587e
+  libJit_fx3_h16.so    17200 B  sha256=16f592a2eb3ee08697f47001f11de6e2d1575d447c09186c063546bf34979499
+  libJit_fx3_h17.so    17200 B  sha256=28cf0c664c887c7218f1246e9a822134f596993ae1a20e46b9b1e9e6b64fcc6e
+  libJit_fx3_hfrk16.so   16560 B  sha256=0972b84b0f31103f7c91680497a00c2d902df372b0d6be8dd26adc6eed9bbddc
+  libJit_fx3_hfrk17.so   16560 B  sha256=0dc98fd7844a63c9e7b9b350f9135eebc14d304b374e6d55c400061bf83da0d3
+  libJit_fx3_h36.so    17256 B  sha256=3087b595d27c51d921f08779e4f7f4602bcc02b570f1fc163c8e8c424a9c41d4
+  libJit_fx3_h37.so    18824 B  sha256=60ee1b16d6a6cfb0c76d0acaa82ac5bbd3fcca1c7238bec5347b2454abeb3320
+  libJit_fx3_h38.so    18904 B  sha256=2b18ff743303c3367a2be4657ad897c7752796e75fa382b115efd3195746fb09
+
+SUMMARY: 12/12 ELF stages PASS | Thumb-2: 78/78 PASS | AArch64: 745/745 PASS | Refusals: 370/370 | Rollbacks: 78/78 | 0 failed

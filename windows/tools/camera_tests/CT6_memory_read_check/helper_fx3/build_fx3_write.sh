@@ -91,6 +91,17 @@ for L in 16 17; do
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx3_cave_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_a$L.so"
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx3_commit_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_b$L.so"
 done
+# HFR 50p/60p/120p 16:9 auto-fallback (hfr_fallback_fx3_v3; contrib/fx3/hfr_fallback):
+# h15 = read-only 0x127b520 probe + cpapp check, h16/h17 = cpapp cave, k16/k17 = 4 atomic cpapp hooks, h36/h37/h38 = libmpr.so check/apply/putback.
+"${CC[@]}" -Wno-unused-function -Wno-unused-const-variable -Wno-unused-variable -DDUMP=0 \
+  -I "$H/../helper" -I "$H" "$H/../../../../contrib/fx3/hfr_fallback/hfr_probe_check.c" "$SEN" -o "$H/libJit_fx3_h15.so"
+for L in 16 17; do
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_hfr_cp_cave_fx3_v3.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_h$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_hfr_cp_main_fx3_v3.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_hfrk$L.so"
+done
+for L in 36 37 38; do
+  "${CC[@]}" -DLEVEL=$L '-DPB_H="expected_pb_hfr_fallback_fx3_v3.h"' readcheck.c -o "$H/libJit_fx3_h$L.so"
+done
 cd "$H"
 hash_file() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -99,5 +110,5 @@ if [ "${1:-}" = "--only-ddxbase" ]; then
   for N in b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 else
   for L in 5 6 16 17 19 20; do echo "$(hash_file libJit_fx3_L$L.so) $(wc -c < libJit_fx3_L$L.so | tr -d ' ') level $L"; done
-  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
+  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 h15 h16 h17 hfrk16 hfrk17 h36 h37 h38; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 fi
