@@ -14,510 +14,510 @@
  "step_apply": "d47",
  "step_putback": "d48",
  "cave_range": [
-  "0xacac20",
-  "0xacad70"
+  "0xacac80",
+  "0xacadd0"
  ],
  "sites": [
   {
-   "ram_address": "0xacac20",
+   "ram_address": "0xacac80",
    "old": "00000000",
    "new": "042807d0",
    "note": "cave +0x0"
   },
   {
-   "ram_address": "0xacac24",
+   "ram_address": "0xacac84",
    "old": "00000000",
    "new": "052805d0",
    "note": "cave +0x4"
   },
   {
-   "ram_address": "0xacac28",
+   "ram_address": "0xacac88",
    "old": "00000000",
    "new": "032800d8",
    "note": "cave +0x8"
   },
   {
-   "ram_address": "0xacac2c",
+   "ram_address": "0xacac8c",
    "old": "00000000",
    "new": "704700b0",
    "note": "cave +0xc"
   },
   {
-   "ram_address": "0xacac30",
+   "ram_address": "0xacac90",
    "old": "00000000",
-   "new": "14f75b9d",
+   "new": "14f72b9d",
    "note": "cave +0x10"
   },
   {
-   "ram_address": "0xacac34",
+   "ram_address": "0xacac94",
    "old": "00000000",
    "new": "01b4022e",
    "note": "cave +0x14"
   },
   {
-   "ram_address": "0xacac38",
+   "ram_address": "0xacac98",
    "old": "00000000",
    "new": "12d0052e",
    "note": "cave +0x18"
   },
   {
-   "ram_address": "0xacac3c",
+   "ram_address": "0xacac9c",
    "old": "00000000",
    "new": "02d001bc",
    "note": "cave +0x1c"
   },
   {
-   "ram_address": "0xacac40",
+   "ram_address": "0xacaca0",
    "old": "00000000",
-   "new": "14f7539d",
+   "new": "14f7239d",
    "note": "cave +0x20"
   },
   {
-   "ram_address": "0xacac44",
+   "ram_address": "0xacaca4",
    "old": "00000000",
    "new": "04bc042a",
    "note": "cave +0x24"
   },
   {
-   "ram_address": "0xacac48",
+   "ram_address": "0xacaca8",
    "old": "00000000",
    "new": "04d04ff0",
    "note": "cave +0x28"
   },
   {
-   "ram_address": "0xacac4c",
+   "ram_address": "0xacacac",
    "old": "00000000",
    "new": "050a1125",
    "note": "cave +0x2c"
   },
   {
-   "ram_address": "0xacac50",
+   "ram_address": "0xacacb0",
    "old": "00000000",
-   "new": "14f7619d",
+   "new": "14f7319d",
    "note": "cave +0x30"
   },
   {
-   "ram_address": "0xacac54",
+   "ram_address": "0xacacb4",
    "old": "00000000",
    "new": "4ff05a0a",
    "note": "cave +0x34"
   },
   {
-   "ram_address": "0xacac58",
+   "ram_address": "0xacacb8",
    "old": "00000000",
    "new": "40f22115",
    "note": "cave +0x38"
   },
   {
-   "ram_address": "0xacac5c",
+   "ram_address": "0xacacbc",
    "old": "00000000",
-   "new": "14f75b9d",
+   "new": "14f72b9d",
    "note": "cave +0x3c"
   },
   {
-   "ram_address": "0xacac60",
+   "ram_address": "0xacacc0",
    "old": "00000000",
    "new": "00f05bf8",
    "note": "cave +0x40"
   },
   {
-   "ram_address": "0xacac64",
+   "ram_address": "0xacacc4",
    "old": "00000000",
    "new": "04bc042a",
    "note": "cave +0x44"
   },
   {
-   "ram_address": "0xacac68",
+   "ram_address": "0xacacc8",
    "old": "00000000",
    "new": "0ad020b9",
    "note": "cave +0x48"
   },
   {
-   "ram_address": "0xacac6c",
+   "ram_address": "0xacaccc",
    "old": "00000000",
    "new": "4ff0050a",
    "note": "cave +0x4c"
   },
   {
-   "ram_address": "0xacac70",
+   "ram_address": "0xacacd0",
    "old": "00000000",
    "new": "102514f7",
    "note": "cave +0x50"
   },
   {
-   "ram_address": "0xacac74",
+   "ram_address": "0xacacd4",
    "old": "00000000",
-   "new": "509d4ff0",
+   "new": "209d4ff0",
    "note": "cave +0x54"
   },
   {
-   "ram_address": "0xacac78",
+   "ram_address": "0xacacd8",
    "old": "00000000",
    "new": "0a0a1b25",
    "note": "cave +0x58"
   },
   {
-   "ram_address": "0xacac7c",
+   "ram_address": "0xacacdc",
    "old": "00000000",
-   "new": "14f74b9d",
+   "new": "14f71b9d",
    "note": "cave +0x5c"
   },
   {
-   "ram_address": "0xacac80",
+   "ram_address": "0xacace0",
    "old": "00000000",
    "new": "20b94ff0",
    "note": "cave +0x60"
   },
   {
-   "ram_address": "0xacac84",
+   "ram_address": "0xacace4",
    "old": "00000000",
    "new": "2d0a8825",
    "note": "cave +0x64"
   },
   {
-   "ram_address": "0xacac88",
+   "ram_address": "0xacace8",
    "old": "00000000",
-   "new": "14f7459d",
+   "new": "14f7159d",
    "note": "cave +0x68"
   },
   {
-   "ram_address": "0xacac8c",
+   "ram_address": "0xacacec",
    "old": "00000000",
    "new": "4ff0140a",
    "note": "cave +0x6c"
   },
   {
-   "ram_address": "0xacac90",
+   "ram_address": "0xacacf0",
    "old": "00000000",
    "new": "332514f7",
    "note": "cave +0x70"
   },
   {
-   "ram_address": "0xacac94",
+   "ram_address": "0xacacf4",
    "old": "00000000",
-   "new": "409d00b5",
+   "new": "109d00b5",
    "note": "cave +0x74"
   },
   {
-   "ram_address": "0xacac98",
+   "ram_address": "0xacacf8",
    "old": "00000000",
    "new": "30468847",
    "note": "cave +0x78"
   },
   {
-   "ram_address": "0xacac9c",
+   "ram_address": "0xacacfc",
    "old": "00000000",
    "new": "0278052a",
    "note": "cave +0x7c"
   },
   {
-   "ram_address": "0xacaca0",
+   "ram_address": "0xacad00",
    "old": "00000000",
    "new": "02d0062a",
    "note": "cave +0x80"
   },
   {
-   "ram_address": "0xacaca4",
+   "ram_address": "0xacad04",
    "old": "00000000",
    "new": "00d000bd",
    "note": "cave +0x84"
   },
   {
-   "ram_address": "0xacaca8",
+   "ram_address": "0xacad08",
    "old": "00000000",
    "new": "01b01546",
    "note": "cave +0x88"
   },
   {
-   "ram_address": "0xacacac",
+   "ram_address": "0xacad0c",
    "old": "00000000",
    "new": "3068d0f8",
    "note": "cave +0x8c"
   },
   {
-   "ram_address": "0xacacb0",
+   "ram_address": "0xacad10",
    "old": "00000000",
    "new": "68143046",
    "note": "cave +0x90"
   },
   {
-   "ram_address": "0xacacb4",
+   "ram_address": "0xacad14",
    "old": "00000000",
    "new": "88470228",
    "note": "cave +0x94"
   },
   {
-   "ram_address": "0xacacb8",
+   "ram_address": "0xacad18",
    "old": "00000000",
    "new": "0ed00528",
    "note": "cave +0x98"
   },
   {
-   "ram_address": "0xacacbc",
+   "ram_address": "0xacad1c",
    "old": "00000000",
    "new": "22d01628",
    "note": "cave +0x9c"
   },
   {
-   "ram_address": "0xacacc0",
+   "ram_address": "0xacad20",
    "old": "00000000",
    "new": "20d03068",
    "note": "cave +0xa0"
   },
   {
-   "ram_address": "0xacacc4",
+   "ram_address": "0xacad24",
    "old": "00000000",
    "new": "d0f82814",
    "note": "cave +0xa4"
   },
   {
-   "ram_address": "0xacacc8",
+   "ram_address": "0xacad28",
    "old": "00000000",
    "new": "30468847",
    "note": "cave +0xa8"
   },
   {
-   "ram_address": "0xacaccc",
+   "ram_address": "0xacad2c",
    "old": "00000000",
    "new": "052819d0",
    "note": "cave +0xac"
   },
   {
-   "ram_address": "0xacacd0",
+   "ram_address": "0xacad30",
    "old": "00000000",
    "new": "022818bf",
    "note": "cave +0xb0"
   },
   {
-   "ram_address": "0xacacd4",
+   "ram_address": "0xacad34",
    "old": "00000000",
-   "new": "14f7c19f",
+   "new": "14f7919f",
    "note": "cave +0xb4"
   },
   {
-   "ram_address": "0xacacd8",
+   "ram_address": "0xacad38",
    "old": "00000000",
    "new": "00f02cf8",
    "note": "cave +0xb8"
   },
   {
-   "ram_address": "0xacacdc",
+   "ram_address": "0xacad3c",
    "old": "00000000",
    "new": "052d08d0",
    "note": "cave +0xbc"
   },
   {
-   "ram_address": "0xacace0",
+   "ram_address": "0xacad40",
    "old": "00000000",
    "new": "18b90525",
    "note": "cave +0xc0"
   },
   {
-   "ram_address": "0xacace4",
+   "ram_address": "0xacad44",
    "old": "00000000",
    "new": "102414f7",
    "note": "cave +0xc4"
   },
   {
-   "ram_address": "0xacace8",
+   "ram_address": "0xacad48",
    "old": "00000000",
-   "new": "889f0a25",
+   "new": "589f0a25",
    "note": "cave +0xc8"
   },
   {
-   "ram_address": "0xacacec",
+   "ram_address": "0xacad4c",
    "old": "00000000",
    "new": "1b2414f7",
    "note": "cave +0xcc"
   },
   {
-   "ram_address": "0xacacf0",
+   "ram_address": "0xacad50",
    "old": "00000000",
-   "new": "849f18b9",
+   "new": "549f18b9",
    "note": "cave +0xd0"
   },
   {
-   "ram_address": "0xacacf4",
+   "ram_address": "0xacad54",
    "old": "00000000",
    "new": "2d258824",
    "note": "cave +0xd4"
   },
   {
-   "ram_address": "0xacacf8",
+   "ram_address": "0xacad58",
    "old": "00000000",
-   "new": "14f77f9f",
+   "new": "14f74f9f",
    "note": "cave +0xd8"
   },
   {
-   "ram_address": "0xacacfc",
+   "ram_address": "0xacad5c",
    "old": "00000000",
    "new": "14253324",
    "note": "cave +0xdc"
   },
   {
-   "ram_address": "0xacad00",
+   "ram_address": "0xacad60",
    "old": "00000000",
-   "new": "14f77b9f",
+   "new": "14f74b9f",
    "note": "cave +0xe0"
   },
   {
-   "ram_address": "0xacad04",
+   "ram_address": "0xacad64",
    "old": "00000000",
    "new": "062d04d0",
    "note": "cave +0xe4"
   },
   {
-   "ram_address": "0xacad08",
+   "ram_address": "0xacad68",
    "old": "00000000",
    "new": "5a2540f2",
    "note": "cave +0xe8"
   },
   {
-   "ram_address": "0xacad0c",
+   "ram_address": "0xacad6c",
    "old": "00000000",
    "new": "211414f7",
    "note": "cave +0xec"
   },
   {
-   "ram_address": "0xacad10",
+   "ram_address": "0xacad70",
    "old": "00000000",
-   "new": "749f0525",
+   "new": "449f0525",
    "note": "cave +0xf0"
   },
   {
-   "ram_address": "0xacad14",
+   "ram_address": "0xacad74",
    "old": "00000000",
    "new": "112414f7",
    "note": "cave +0xf4"
   },
   {
-   "ram_address": "0xacad18",
+   "ram_address": "0xacad78",
    "old": "00000000",
-   "new": "709f00b5",
+   "new": "409f00b5",
    "note": "cave +0xf8"
   },
   {
-   "ram_address": "0xacad1c",
+   "ram_address": "0xacad7c",
    "old": "00000000",
    "new": "4ff2ba70",
    "note": "cave +0xfc"
   },
   {
-   "ram_address": "0xacad20",
+   "ram_address": "0xacad80",
    "old": "00000000",
    "new": "c0f21d00",
    "note": "cave +0x100"
   },
   {
-   "ram_address": "0xacad24",
+   "ram_address": "0xacad84",
    "old": "00000000",
    "new": "00780228",
    "note": "cave +0x104"
   },
   {
-   "ram_address": "0xacad28",
+   "ram_address": "0xacad88",
    "old": "00000000",
    "new": "02d000f0",
    "note": "cave +0x108"
   },
   {
-   "ram_address": "0xacad2c",
+   "ram_address": "0xacad8c",
    "old": "00000000",
    "new": "10f800bd",
    "note": "cave +0x10c"
   },
   {
-   "ram_address": "0xacad30",
+   "ram_address": "0xacad90",
    "old": "00000000",
    "new": "012000bd",
    "note": "cave +0x110"
   },
   {
-   "ram_address": "0xacad34",
+   "ram_address": "0xacad94",
    "old": "00000000",
    "new": "00b54ff6",
    "note": "cave +0x114"
   },
   {
-   "ram_address": "0xacad38",
+   "ram_address": "0xacad98",
    "old": "00000000",
    "new": "0000c0f2",
    "note": "cave +0x118"
   },
   {
-   "ram_address": "0xacad3c",
+   "ram_address": "0xacad9c",
    "old": "00000000",
    "new": "1d000078",
    "note": "cave +0x11c"
   },
   {
-   "ram_address": "0xacad40",
+   "ram_address": "0xacada0",
    "old": "00000000",
    "new": "022802d0",
    "note": "cave +0x120"
   },
   {
-   "ram_address": "0xacad44",
+   "ram_address": "0xacada4",
    "old": "00000000",
    "new": "00f003f8",
    "note": "cave +0x124"
   },
   {
-   "ram_address": "0xacad48",
+   "ram_address": "0xacada8",
    "old": "00000000",
    "new": "00bd0120",
    "note": "cave +0x128"
   },
   {
-   "ram_address": "0xacad4c",
+   "ram_address": "0xacadac",
    "old": "00000000",
    "new": "00bd4bf2",
    "note": "cave +0x12c"
   },
   {
-   "ram_address": "0xacad50",
+   "ram_address": "0xacadb0",
    "old": "00000000",
    "new": "2050c0f2",
    "note": "cave +0x130"
   },
   {
-   "ram_address": "0xacad54",
+   "ram_address": "0xacadb4",
    "old": "00000000",
    "new": "27100088",
    "note": "cave +0x134"
   },
   {
-   "ram_address": "0xacad58",
+   "ram_address": "0xacadb8",
    "old": "00000000",
    "new": "c0f30c00",
    "note": "cave +0x138"
   },
   {
-   "ram_address": "0xacad5c",
+   "ram_address": "0xacadbc",
    "old": "00000000",
    "new": "b0f50c6f",
    "note": "cave +0x13c"
   },
   {
-   "ram_address": "0xacad60",
+   "ram_address": "0xacadc0",
    "old": "00000000",
    "new": "18bfb0f5",
    "note": "cave +0x140"
   },
   {
-   "ram_address": "0xacad64",
+   "ram_address": "0xacadc4",
    "old": "00000000",
    "new": "026f0cbf",
    "note": "cave +0x144"
   },
   {
-   "ram_address": "0xacad68",
+   "ram_address": "0xacadc8",
    "old": "00000000",
    "new": "01200020",
    "note": "cave +0x148"
   },
   {
-   "ram_address": "0xacad6c",
+   "ram_address": "0xacadcc",
    "old": "00000000",
    "new": "704700bf",
    "note": "cave +0x14c"
@@ -531,24 +531,24 @@
   {
    "ram_address": "0x1df6a4",
    "old": "032820d8",
-   "new": "ebf0bcda",
+   "new": "ebf0ecda",
    "note": "d47-lcd-hook"
   },
   {
    "ram_address": "0x1dfb2c",
    "old": "30468847",
-   "new": "ebf0b3d8",
+   "new": "ebf0e3d8",
    "note": "d47-hdmi-hook"
   }
  ],
  "guards": [
   {
-   "ram_address": "0xacac10",
+   "ram_address": "0xacac70",
    "bytes": "00000000000000000000000000000000",
    "note": "zero padding before X cave"
   },
   {
-   "ram_address": "0xacad70",
+   "ram_address": "0xacadd0",
    "bytes": "00000000000000000000000000000000",
    "note": "zero padding after X cave"
   },

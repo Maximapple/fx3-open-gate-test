@@ -27,12 +27,12 @@ from pathlib import Path
 LOAD_BASE = 0x108000
 CPAPP_SHA256 = "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba"
 
-# Verified dead-zero .text tail (< 0xacb000 .rodata); hdmi32_pro_fx3_v1 uses 0xaca960..0xacaa68 and ddxbase uses 0xacaf40..0xacafdc.
-D_PRE_GUARD_VA = 0x00ACAA70
-D_CODE_VA = 0x00ACAA80
-X_PRE_GUARD_VA = 0x00ACAC10
-X_CODE_VA = 0x00ACAC20
-CAVE_LIMIT = 0x00ACAF00
+# Verified dead-zero .text tail (< 0xacb000 .rodata); hdmi32_pro_fx3_v1 uses 0xaca950..0xacaa90, hfr-fallback uses 0xacae10..0xacaf20, ddxbase uses 0xacaf40..0xacafdc.
+D_PRE_GUARD_VA = 0x00ACAAA0
+D_CODE_VA = 0x00ACAAB0
+X_PRE_GUARD_VA = 0x00ACAC70
+X_CODE_VA = 0x00ACAC80
+CAVE_LIMIT = 0x00ACADF0
 
 DRV_GLOBAL = 0x0127B520  # sensor control (0x127aff0) + 0x530: current drive mode ID
 
@@ -138,7 +138,7 @@ def assemble_thumb2(zig_cc, asm_src: str, base_addr: int, syms: dict) -> tuple:
 
 
 def build_desqueeze_af_fx3(cp: bytes, zig_cc) -> tuple:
-    assert all(b == 0 for b in read_cp(cp, D_PRE_GUARD_VA, 0x190)), "D_CODE_VA cave not zero"
+    assert all(b == 0 for b in read_cp(cp, D_PRE_GUARD_VA, X_PRE_GUARD_VA - D_PRE_GUARD_VA)), "D_CODE_VA cave not zero"
     assert [struct.unpack_from("<I", read_cp(cp, 0xB363A0 + 4 * i, 4))[0] for i in range(8)] == [2, 1, 0, 3, 0, 3, 0, 4]
     assert struct.unpack("<d", read_cp(cp, 0x1285F8, 8))[0] == 480.0
     assert struct.unpack("<d", read_cp(cp, 0x128600, 8))[0] == 640.0
@@ -350,7 +350,7 @@ fx3_fail:
 
 
 def build_anamorphic_17_18x_fx3(cp: bytes, zig_cc) -> tuple:
-    assert all(b == 0 for b in read_cp(cp, X_PRE_GUARD_VA, 0x180)), "X_CODE_VA cave not zero"
+    assert all(b == 0 for b in read_cp(cp, X_PRE_GUARD_VA, CAVE_LIMIT - X_PRE_GUARD_VA)), "X_CODE_VA cave not zero"
     assert read_cp(cp, 0x1DF7B8, 4) == bytes.fromhex("4ff0090e")
     assert read_cp(cp, 0x1DF800, 2) == bytes.fromhex("0020")
 
