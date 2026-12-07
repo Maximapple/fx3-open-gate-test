@@ -1,0 +1,366 @@
+{
+ "schema_version": 1,
+ "design": "nrmenu_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3 (FX3), firmware 7.02 (and byte-identical appFw.so bodies; FX3A 2.02 guarded live)",
+ "title": "RAM-only Video NR native menu + Custom Key + 2560p playback classifier (volatile RAM)",
+ "status": "offline-emulated only, not yet tested on physical hardware",
+ "target_library": "appFw.so",
+ "persistent_writes": false,
+ "rw_delta": "0x10000",
+ "artifact_sha256": {
+  "appFw.so": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+ },
+ "block": {
+  "bytes": 2276,
+  "sha256": "9e1d0e171fa2a4fcc52dd51c59c821c434bec1bd5dacf3cbee8ea6c5cab5e1f9",
+  "entries": {
+   "nr_avail": "0x40",
+   "nr_get": "0xa8",
+   "nr_set": "0x108",
+   "nr_commit": "0x154",
+   "nr_cond": "0xa0"
+  },
+  "image": "4e524e55010000000000000000000000000000000000000040000000a800000008010000540100000000000005000000a0000000000000000000000000000000fe4fbfa908000090130940f9681240b9a800003528018052681200b935010094601200b90800009089228c52080540f96952a0720801098b00013fd6c00000b4080040b908791f121f090071e0079f1a0200001420008052fe4fc1a8c0035fd620008052c0035fd6fe0f1ef8f44f01a908000090130940f9140940f9881240b9a800003528018052881200b919010094801200b9680240b9690640b929050011690600b9680000340005005104000014681a40b91f15007100319f1af44f41a9fe0742f8c0035fd6fe57bea9f44f01a914000090f303002a950a40f9a81240b9a800003528018052a81200b901010094a01200b97f12007188000054880a40f969060011090100b9f44f41a9fe57c2a8c0035fd6fe57bea9f44f01a908000090f403002a150940f9130940f9681240b9a800003528018052681200b9ed000094601200b9e8031faa730c80521f2003d5c92d00102a7968b85f01146b1301931a080500911f1500f161ffff54bf0200b97f120071a80a40b908050011a80a00b9880200540800009089228c52080540f96952a0720801098b00013fd6c00100b4080040b908791f121f09007121010054e003132a0b0000941f00136ba00e00b98100005420008052b31a00b902000014e0031f2af44f41a9fe57c2a8c0035fd6ffc301d1fd7b01a9fc6f02a9fa6703a9f85f04a9f65705a9f44f06a90800009009988b52f403002a080540f96928a0720100009021702191e0031faa0801098b16754591c0023fd6f50300aa0100009021b02191e0031faac0023fd6f30300aa0100009021e42191e0031faac0023fd6790c8052d50900b4b30900b4f60300aa600900b4e133009100008252ff0f00b9a0023fd6a00800b408044091a900c0d2f80300aa1f0109eb790c80528807005408ff62d3480700b408174092080700b5600c8092420082520100009021402291080780520202a072010000d40006f8b709177a92e8ff8352f50300aa3a01080be0031faa05cf749241077492c81b80526200805223008052e40315aa010000d41f0440b1e2030054f70300aa082c4092880300b5f90209aa03988b52e00316aae10318aae20319aa6328a072ee000094e0010035281f40b9a8010035282740b96801003503e88a523d2340b9e00316aae10318aae20319aa8334a072e200009460000035283740b9c8020034790c8052e00317aa41077492e81a8052010000d4e00315aa28078052010000d4e00f40b960023fd602000014790c8052e003192af44f46a9f65745a9f85f44a9fa6743a9fc6f42a9fd7b41a9ffc30191c0035fd608000090087122913c3340b91b5974b8bf031b6b610000543b0080521c00001403988b52e00316aae10318aae20319aa6328a072bc00009480020035281f40b948020035282740b90802003502988b5220008052e10318aa6228a072030880523b2300b9c0023fd60001003503988b52e00316aae10318aae20319aa6328a072a900009460050034fb031f2a0800009008c12291085974b89f03086b61000054280080521b00001403e88a52e00316aae10318aae20319aa8334a072fc03082a9900009440020035283740b90802003502e88a5220008052e10318aa8234a072030880523c3300b9c0023fd60001003503e88a52e00316aae10318aae20319aa8334a07288000094c0000034e8031f2a7f03086a680c80529912881aa5ffff17283340b91f011c6be8179f1af9ffff17282340b91f011b6bfb179f1ad4ffff17fe0f1bf8fa6701a9f85f02a9f65703a9f44f04a9080000900821009109988552170540f9080140f9292ba0720100009021701d91e0031faa0801098b00013fd6082c40921fe12ef1810a0054e8031faa0900009029811e910a6868b82b6968b85f010b6ba1090054081100911f7100f141ffff54093c41d1e8031faa38113fd11f2003d5891800100a6b68b82b6968b85f010b6b21080054081100911f8100f141ffff540880459108a542f9680800b4131140f9330800b40800009008111f91a9008052190000900a20a0522b0740f90c815fb86b696cb80c0542b86d1d08127f010c6ba4114a7ac1060054290500f1e1feff54600c80920100009021401e910807805242008052010000d4e005f8b7f40300aafa031faaf582009116000090d6321f91e00313aae10316aae20315aa00033fd6087c18531f050071a10400545a0000b5e01600b9e00f00b9e00314aae1330091280740f9c9025fb8820080520301098b88088052010000d41f1000f1c10000545f1300f15a070091b5420091d682009103fdff541f1000f1a800805209159f1a1000001449008052f44f44a9e003092af65743a9f85f42a9fa6741a9fe0745f8c0035fd669008052f8ffff1789008052f6ffff17a9008052f4ffff1769008052e00314aa28078052010000d4efffff17e80301aae40300aae9031faaeaeb03324a6829b8291100913f0101f1a1ffff54e0031f2ae10303aae20308aa0308805280001fd65b0900005c0900005d0900005e0900005f0900005f5a4e327578367265736d677231355265736f757263654d616e6167657231357379735f676574496e7374616e636545760000002f70726f632f73656c662f6d656d0000000b00b0008040f91f0000f1000b00b00020049100109f9ac0035fd6347537040000000008721c020000000053746f636b204e520000000000000000cc7537040000000012611c02000000004e52204f66660000000000000000000064763704000000009d781c02000000004e522b4c494d204f6666000000000000fc7637040000000010681c020000000033444e52204f66660000000000000000947737040000000060641c02000000005370617469616c204f666600000000005f5a39646d6d5f616c6c6f636a506a005f5a38646d6d5f667265656a0073656e5f646d615f7472616e73666572000000000000002f6465762f6d656d0000000000000000000000010000000100000001000000000000000000010000000100010000000000010000fd7bbba9fd030091f35301a9f40300aae00301aaf55b02a9f50301aaf60302aa"
+ },
+ "s0_guards": [
+  {
+   "va": "0x0",
+   "file_off": "0x0",
+   "len": 16,
+   "bytes": "7f454c46020101030000000000000000",
+   "note": "ELF64 header magic"
+  },
+  {
+   "va": "0x3097d40",
+   "file_off": "0x3097d40",
+   "len": 16,
+   "bytes": "00000000000000000600000002000000",
+   "note": "custom-key table header and tab count (6)"
+  },
+  {
+   "va": "0x309a290",
+   "file_off": "0x309a290",
+   "len": 16,
+   "bytes": "00000000000000000000000003000000",
+   "note": "custom-key table group 0x03 pre-guard"
+  },
+  {
+   "va": "0x27043a0",
+   "file_off": "0x27043a0",
+   "len": 16,
+   "bytes": "e0c79f1ac0035fd600e001511fdc1f71",
+   "note": "playback 4K height classifier guard"
+  },
+  {
+   "va": "0x2a4f270",
+   "file_off": "0x2a4f270",
+   "len": 16,
+   "bytes": "00008052a90100545fbc2171e3df8152",
+   "note": "playback resolution classify pre-guard"
+  },
+  {
+   "va": "0x2a4f2a0",
+   "file_off": "0x2a4f2a0",
+   "len": 16,
+   "bytes": "c0035fd660008052c0035fd600047839",
+   "note": "playback resolution classify post-guard"
+  }
+ ],
+ "s0_patches": [
+  {
+   "va": "0x309a5c0",
+   "file_off": "0x309a5c0",
+   "old": "00000000",
+   "new": "26030000",
+   "note": "custom-key group 0x03 slot 6: data index 0x326 (Video NR)"
+  },
+  {
+   "va": "0x309a618",
+   "file_off": "0x309a618",
+   "old": "0000000000000000000000000000",
+   "new": "0101000000010101000000010000",
+   "note": "custom-key group 0x03 slot 6 column-6 key types"
+  },
+  {
+   "va": "0x309a2a4",
+   "file_off": "0x309a2a4",
+   "old": "06000000",
+   "new": "07000000",
+   "note": "custom-key group 0x03 item count 6 -> 7"
+  },
+  {
+   "va": "0x27043b8",
+   "file_off": "0x27043b8",
+   "old": "1fc02171",
+   "new": "00c02151",
+   "note": "playback height 2160..2560 check: sub w0, w0, #0x870"
+  },
+  {
+   "va": "0x27043bc",
+   "file_off": "0x27043bc",
+   "old": "e0179f1a",
+   "new": "1f400671",
+   "note": "playback height 2160..2560 check: cmp w0, #0x190"
+  },
+  {
+   "va": "0x27043c0",
+   "file_off": "0x27043c0",
+   "old": "c0035fd6",
+   "new": "fcffff17",
+   "note": "playback height 2160..2560 check: b 0x27043b0"
+  },
+  {
+   "va": "0x27043c4",
+   "file_off": "0x27043c4",
+   "old": "00c42151",
+   "new": "00042851",
+   "note": "playback height >2560 bucket: sub w0, w0, #0xa01"
+  },
+  {
+   "va": "0x2a4f28c",
+   "file_off": "0x2a4f28c",
+   "old": "5fc02171",
+   "new": "5f002871",
+   "note": "classify resolution 2160..2560 cmp w2, #0xa00"
+  },
+  {
+   "va": "0x2a4f294",
+   "file_off": "0x2a4f294",
+   "old": "2000407a",
+   "new": "2090407a",
+   "note": "classify resolution 2160..2560 ccmp ls"
+  }
+ ],
+ "ds_guards": [
+  {
+   "va": "0x4373568",
+   "file_off": "0x4363568",
+   "len": 8,
+   "bytes": "ffffffffe2050000",
+   "note": "leaf 806 +0x40 setting 0x5e2 guard"
+  },
+  {
+   "va": "0x4377570",
+   "file_off": "0x4367570",
+   "len": 8,
+   "bytes": "00000000e2050000",
+   "note": "row 2395 value 0 & setting 0x5e2 guard"
+  },
+  {
+   "va": "0x4377608",
+   "file_off": "0x4367608",
+   "len": 8,
+   "bytes": "01000000e2050000",
+   "note": "row 2396 value 1 & setting 0x5e2 guard"
+  },
+  {
+   "va": "0x43776a0",
+   "file_off": "0x43676a0",
+   "len": 8,
+   "bytes": "02000000e2050000",
+   "note": "row 2397 value 2 & setting 0x5e2 guard"
+  },
+  {
+   "va": "0x4377738",
+   "file_off": "0x4367738",
+   "len": 8,
+   "bytes": "03000000e2050000",
+   "note": "row 2398 value 3 & setting 0x5e2 guard"
+  },
+  {
+   "va": "0x43777d0",
+   "file_off": "0x43677d0",
+   "len": 8,
+   "bytes": "04000000e2050000",
+   "note": "row 2399 value 4 & setting 0x5e2 guard"
+  }
+ ],
+ "ds_patches": [
+  {
+   "va": "0x4377551",
+   "file_off": "0x4367551",
+   "old": "00",
+   "new": "01",
+   "note": "row 2395 +0x21 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x43775e9",
+   "file_off": "0x43675e9",
+   "old": "00",
+   "new": "01",
+   "note": "row 2396 +0x21 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x4377681",
+   "file_off": "0x4367681",
+   "old": "00",
+   "new": "01",
+   "note": "row 2397 +0x21 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x4377719",
+   "file_off": "0x4367719",
+   "old": "00",
+   "new": "01",
+   "note": "row 2398 +0x21 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x43777b1",
+   "file_off": "0x43677b1",
+   "old": "00",
+   "new": "01",
+   "note": "row 2399 +0x21 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x4373540",
+   "file_off": "0x4363540",
+   "old": "0500000005000000",
+   "new": "78001c0079001c00",
+   "note": "leaf 806 press/release events 0x1c0078/0x1c0079"
+  },
+  {
+   "va": "0x437354c",
+   "file_off": "0x436354c",
+   "old": "07040000",
+   "new": "b1000000",
+   "note": "leaf 806 key selector screen 0x407 -> 0xb1"
+  },
+  {
+   "va": "0x4373559",
+   "file_off": "0x4363559",
+   "old": "00",
+   "new": "01",
+   "note": "leaf 806 +0x31 col-6 flag 0 -> 1"
+  },
+  {
+   "va": "0x437355c",
+   "file_off": "0x436355c",
+   "old": "07000000",
+   "new": "05000000",
+   "note": "leaf 806 row count 7 -> 5"
+  }
+ ],
+ "label_slots": [
+  {
+   "va": "0x4377534",
+   "file_off": "0x4367534",
+   "old": "08721c02",
+   "note": "row 2395 +0x4 (text) -> Stock NR"
+  },
+  {
+   "va": "0x43775cc",
+   "file_off": "0x43675cc",
+   "old": "12611c02",
+   "note": "row 2396 +0x4 (text) -> NR Off"
+  },
+  {
+   "va": "0x4377664",
+   "file_off": "0x4367664",
+   "old": "9d781c02",
+   "note": "row 2397 +0x4 (text) -> NR+LIM Off"
+  },
+  {
+   "va": "0x43776fc",
+   "file_off": "0x43676fc",
+   "old": "10681c02",
+   "note": "row 2398 +0x4 (text) -> 3DNR Off"
+  },
+  {
+   "va": "0x4377794",
+   "file_off": "0x4367794",
+   "old": "60641c02",
+   "note": "row 2399 +0x4 (text) -> Spatial Off"
+  }
+ ],
+ "pointers": [
+  {
+   "va": "0x4373580",
+   "file_off": "0x4363580",
+   "old_target": "0x1e00fa8",
+   "sym": "nr_get",
+   "new_off": "0xa8",
+   "note": "leaf 806 +0x58 getter"
+  },
+  {
+   "va": "0x4373588",
+   "file_off": "0x4363588",
+   "old_target": "0x1e44abc",
+   "sym": "nr_set",
+   "new_off": "0x108",
+   "note": "leaf 806 +0x60 setter"
+  },
+  {
+   "va": "0x4373590",
+   "file_off": "0x4363590",
+   "old_target": "0x1e4f114",
+   "sym": "nr_commit",
+   "new_off": "0x154",
+   "note": "leaf 806 +0x68 commit"
+  },
+  {
+   "va": "0x43735b0",
+   "file_off": "0x43635b0",
+   "old_target": "0x1e00de8",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "leaf 806 +0x88 availability"
+  },
+  {
+   "va": "0x43775a8",
+   "file_off": "0x43675a8",
+   "old_target": "0x1e00f70",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "row 2395 +0x78 inhibit"
+  },
+  {
+   "va": "0x4377640",
+   "file_off": "0x4367640",
+   "old_target": "0x1e00f38",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "row 2396 +0x78 inhibit"
+  },
+  {
+   "va": "0x43776d8",
+   "file_off": "0x43676d8",
+   "old_target": "0x1e00f00",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "row 2397 +0x78 inhibit"
+  },
+  {
+   "va": "0x4377770",
+   "file_off": "0x4367770",
+   "old_target": "0x1e00ec8",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "row 2398 +0x78 inhibit"
+  },
+  {
+   "va": "0x4377808",
+   "file_off": "0x4367808",
+   "old_target": "0x1e00e90",
+   "sym": "nr_avail",
+   "new_off": "0x40",
+   "note": "row 2399 +0x78 inhibit"
+  }
+ ],
+ "trees": [
+  {
+   "container": "0x78ab0a0",
+   "key": 1835128,
+   "old": 27,
+   "new": 806,
+   "note": "event->group: press 0x1c0078 -> Video NR group 806"
+  },
+  {
+   "container": "0x78ab0a0",
+   "key": 1835129,
+   "old": 27,
+   "new": 806,
+   "note": "event->group: release 0x1c0079 -> Video NR group 806"
+  }
+ ]
+}

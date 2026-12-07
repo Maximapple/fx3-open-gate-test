@@ -229,6 +229,27 @@
     "pal25-hevc422-putback"
    ],
    "text": "Put pal25_hevc_422_fx3_v1 back to stock (p38 restores appFw.so VPC 7 -> 2)."
+  },
+  {
+   "name": "Video NR native menu check (read-only)",
+   "args": [
+    "nrmenu-check"
+   ],
+   "text": "READ-ONLY check (n36) for nrmenu_fx3_v1: checks all guards and sites in appFw.so. Zero writes."
+  },
+  {
+   "name": "Video NR native menu apply (offline-emulated)",
+   "args": [
+    "nrmenu"
+   ],
+   "text": "OPTIONAL (OFFLINE-EMULATED ONLY): nrmenu_fx3_v1 adds Video NR (Stock NR / NR Off / NR+LIM Off / 3DNR Off / Spatial Off) to Setup > Display Option and Custom Key > Shooting + 2560p playback classifier."
+  },
+  {
+   "name": "Video NR native menu putback",
+   "args": [
+    "nrmenu-putback"
+   ],
+   "text": "Put nrmenu_fx3_v1 back to stock in RAM (n38; cold boot clears the mapped code block)."
   }
  ],
  "choices": [],
@@ -296,6 +317,14 @@
    ],
    "default": false,
    "text": "Combine pal25_hevc_422_fx3_v1 (p36/p37 apply, p38 put back) with an open-gate apply/put back. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
+  },
+  {
+   "name": "Video NR native menu + 2560p playback classifier (offline-emulated)",
+   "args": [
+    "--nr-menu"
+   ],
+   "default": false,
+   "text": "Combine nrmenu_fx3_v1 (n36/n37 apply, n38 put back) with an open-gate apply/put back. OFFLINE-EMULATED ONLY."
   }
  ],
  "extra": [
@@ -308,7 +337,8 @@
   "--lim28-off",
   "--ddxbase",
   "--awb",
-  "--pal25-hevc422"
+  "--pal25-hevc422",
+  "--nr-menu"
  ],
  "modes": [
   {

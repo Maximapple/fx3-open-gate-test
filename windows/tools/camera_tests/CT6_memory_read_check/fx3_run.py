@@ -148,9 +148,13 @@ WRITE_STEPS = {
     "p36": ("libJit_fx3_p36.so", "88794630431da35ef554f5293e316920b51104ac7d140dd26730147079b01860", "check (read-only) pal25_hevc_422_fx3_v1: 5 appFw.so guards + 2 VPC sites; zero writes (OFFLINE-EMULATED ONLY)"),
     "p37": ("libJit_fx3_p37.so", "3fdec1e5faf9736d72d3287a5dfc3aa8ff2c84a3d6618d32b1eae391ad3afe43", "apply pal25_hevc_422_fx3_v1 (XAVC S 4K 25p 4:2:2 10-bit 140M -> HEVC 4:2:2 10-bit via COW mprotect; OFFLINE-EMULATED ONLY)"),
     "p38": ("libJit_fx3_p38.so", "840f30cd849345e0d41bb27771f715223d8fdb84264740220dfcefb609ce9163", "put back pal25_hevc_422_fx3_v1 (restore appFw.so VPC 7 -> 2)"),
+    # n36 / n37 / n38: RAM-only Video NR native menu + Custom Key + 2560p playback classifier (nrmenu_fx3_v1; offline-emulated only)
+    "n36": ("libJit_fx3_n36.so", "d1e51bb027c9314cb1a43cf6412043e2c19902d39f8890a02df4dcc2d0b22636", "check (read-only) nrmenu_fx3_v1: every guard and every site, no write (offline-emulated only)"),
+    "n37": ("libJit_fx3_n37.so", "890677292588a4a9e30b1b5ef12e260fb073ef943e43f49ea1b689d70d67294f", "apply nrmenu_fx3_v1 (RAM-only Video NR menu [Setup > Display Option + Custom Key > Shooting] + 2560p playback classifier; offline-emulated only)"),
+    "n38": ("libJit_fx3_n38.so", "5502fee590248d60b87e1312bdb766b7837f96e9f4b49d9cb09992c1d8e2c9c9", "put back nrmenu_fx3_v1 (the code block stays mapped; offline-emulated only)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "G": 8000, "p": 8200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "G": 8000, "p": 8200, "n": 8300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
