@@ -187,6 +187,27 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "FX2 AWB priority check (read-only)",
+   "args": [
+    "awb-check"
+   ],
+   "text": "READ-ONLY check (G15) for awb_fx2_fx3_v1: inspects all 3 guards and 3 sites in cpapp-b.bin. Zero writes."
+  },
+  {
+   "name": "FX2 AWB priority apply (offline-emulated)",
+   "args": [
+    "awb"
+   ],
+   "text": "OPTIONAL (OFFLINE-EMULATED ONLY, NOT YET RUN ON PHYSICAL HARDWARE): awb_fx2_fx3_v1 FX2-style AWB Priority tuning (G15 check, G16 apply: White +97, Ambience -1). Volatile RAM only."
+  },
+  {
+   "name": "FX2 AWB priority putback",
+   "args": [
+    "awb-putback"
+   ],
+   "text": "Put awb_fx2_fx3_v1 back to stock in RAM (G17)."
   }
  ],
  "choices": [],
@@ -238,6 +259,14 @@
    ],
    "default": false,
    "text": "Combine ddxbase_fx3_v1 (b15/a16/b16 apply, b17/a17 put back) with an open-gate apply/put back. Offline-emulated only; NOT yet run on a physical FX3 / FX3A."
+  },
+  {
+   "name": "FX2 AWB priority tuning (awb, offline-emulated)",
+   "args": [
+    "--awb"
+   ],
+   "default": false,
+   "text": "Combine awb_fx2_fx3_v1 (G15/G16 apply, G17 put back) with an open-gate apply/put back. Offline-emulated only."
   }
  ],
  "extra": [
@@ -248,7 +277,8 @@
   "--nrv-off",
   "--nrs-off",
   "--lim28-off",
-  "--ddxbase"
+  "--ddxbase",
+  "--awb"
  ],
  "modes": [
   {

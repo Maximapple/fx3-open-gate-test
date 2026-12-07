@@ -1,0 +1,68 @@
+{
+ "schema_version": 1,
+ "design": "awb_fx2_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3 (FX3), firmware 7.02 (guarded; FX3A 2.02 refused via preflight)",
+ "kind": "ram_words",
+ "title": "FX2-style AWB Priority tuning (White +97, Ambience -1, cpapp-b.bin consumer)",
+ "status": "offline-emulated only, not yet tested on physical hardware",
+ "persistent_writes": false,
+ "emulated_image_sha256": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba",
+ "load_base": "0x108000",
+ "apply_order": [
+  "0x23a780",
+  "0x23a77c",
+  "0x23a788"
+ ],
+ "putback_order": [
+  "0x23a788",
+  "0x23a77c",
+  "0x23a780"
+ ],
+ "sites": [
+  {
+   "ram_address": "0x23a780",
+   "file_off": "0x132780",
+   "old": "301996f8",
+   "new": "610196f8",
+   "what": "second half of White `mov.w r1, #0x61` (written first)"
+  },
+  {
+   "ram_address": "0x23a77c",
+   "file_off": "0x13277c",
+   "old": "09d196f8",
+   "new": "09d14ff0",
+   "what": "bne 0x23a792 + first half of White `mov.w r1, #0x61` (+97)"
+  },
+  {
+   "ram_address": "0x23a788",
+   "file_off": "0x132788",
+   "old": "96f83119",
+   "new": "4ff0ff01",
+   "what": "Ambience `ldrb.w r1, [r6, #0x931]` -> `mov.w r1, #0xff` (-1)"
+  }
+ ],
+ "guards": [
+  {
+   "ram_address": "0x23a76c",
+   "file_off": "0x13276c",
+   "len": 16,
+   "bytes": "bbf1010fcdf81c80059307d0bbf1020f",
+   "what": "AWB priority compare prologue before White branch"
+  },
+  {
+   "ram_address": "0x23a784",
+   "file_off": "0x132784",
+   "len": 4,
+   "bytes": "323906e0",
+   "what": "untouched tail of ldrb.w r3, [r6, #0x932] and b 0x23a796"
+  },
+  {
+   "ram_address": "0x23a78c",
+   "file_off": "0x13278c",
+   "len": 16,
+   "bytes": "96f8333901e000210023d9f804b0f27c",
+   "what": "AWB priority epilogue after Ambience branch"
+  }
+ ]
+}

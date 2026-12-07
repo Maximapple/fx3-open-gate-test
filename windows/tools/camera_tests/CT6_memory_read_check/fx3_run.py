@@ -139,9 +139,13 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # G15 / G16 / G17: FX2-style AWB Priority tuning (awb_fx2_fx3_v1; offline-emulated only, NOT yet run on physical hardware)
+    "G15": ("libJit_fx3_G15.so", "6ecb3ac68d54a44e1d051ed5be2e3e5a76783bfee4631323110fdd5e5bddcbd0", "check (read-only) awb_fx2_fx3_v1: 3 guards and 3 sites in cpapp-b.bin; no write"),
+    "G16": ("libJit_fx3_G16.so", "9c09ccdb6cdf0155e96db3caa87eb5a7024c64d94ebb23fbd65a06c6d7d3004e", "apply awb_fx2_fx3_v1 (FX2 AWB Priority: White +97, Ambience -1; cpapp-b.bin RAM)"),
+    "G17": ("libJit_fx3_G17.so", "819c857e59742fdc14144b2dfddf5f091f1789734450d7b7171fbba0b7c51443", "put back awb_fx2_fx3_v1 (FX2 AWB Priority back to stock)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "G": 8000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
