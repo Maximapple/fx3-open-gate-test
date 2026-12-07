@@ -208,6 +208,27 @@
     "awb-putback"
    ],
    "text": "Put awb_fx2_fx3_v1 back to stock in RAM (G17)."
+  },
+  {
+   "name": "PAL 25p HEVC 4:2:2 10-bit check (read-only)",
+   "args": [
+    "pal25-hevc422-check"
+   ],
+   "text": "READ-ONLY check (p36) for pal25_hevc_422_fx3_v1: inspects all 5 appFw.so guards and 2 VPC sites. Zero writes."
+  },
+  {
+   "name": "PAL 25p HEVC 4:2:2 10-bit apply (offline-emulated)",
+   "args": [
+    "pal25-hevc422"
+   ],
+   "text": "OPTIONAL (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE): pal25_hevc_422_fx3_v1 turns XAVC S 4K 25p 4:2:2 10-bit 140M into HEVC 4:2:2 10-bit (p36 check, p37 apply via appFw.so COW mprotect)."
+  },
+  {
+   "name": "PAL 25p HEVC 4:2:2 10-bit putback",
+   "args": [
+    "pal25-hevc422-putback"
+   ],
+   "text": "Put pal25_hevc_422_fx3_v1 back to stock (p38 restores appFw.so VPC 7 -> 2)."
   }
  ],
  "choices": [],
@@ -267,6 +288,14 @@
    ],
    "default": false,
    "text": "Combine awb_fx2_fx3_v1 (G15/G16 apply, G17 put back) with an open-gate apply/put back. Offline-emulated only."
+  },
+  {
+   "name": "PAL 25p HEVC 4:2:2 10-bit (offline-emulated)",
+   "args": [
+    "--pal25-hevc422"
+   ],
+   "default": false,
+   "text": "Combine pal25_hevc_422_fx3_v1 (p36/p37 apply, p38 put back) with an open-gate apply/put back. OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE."
   }
  ],
  "extra": [
@@ -278,7 +307,8 @@
   "--nrs-off",
   "--lim28-off",
   "--ddxbase",
-  "--awb"
+  "--awb",
+  "--pal25-hevc422"
  ],
  "modes": [
   {

@@ -109,11 +109,14 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
          # FX2-style AWB Priority tuning (awb_fx2_fx3_v1; offline-emulated only, NOT yet run on physical hardware)
          "awb-check": ("G15",), "awb": ("G15", "G16"), "awb-putback": ("G17",),
+         # PAL 25p HEVC 4:2:2 10-bit (pal25_hevc_422_fx3_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
+         "pal25-hevc422-check": ("p36",), "pal25-hevc422": ("p36", "p37"), "pal25-hevc422-putback": ("p38",),
          "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
 AWB_STATES = ("awb-check", "awb", "awb-putback")
+PAL25_HEVC422_STATES = ("pal25-hevc422-check", "pal25-hevc422", "pal25-hevc422-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -293,8 +296,8 @@ def check_ready(facts):
 
 def one_session_plan(steps, applying):
     """The read-only check first for an apply (nothing is written unless it says READY), then the steps.
-    Steps that start with their own read-only check (b15 / G15) skip the generic check so they can run on top of an applied open-gate state."""
-    return (("check",) if applying and steps[0] not in ("b15", "G15") else ()) + tuple(steps)
+    Steps that start with their own read-only check (b15 / G15 / p36) skip the generic check so they can run on top of an applied open-gate state."""
+    return (("check",) if applying and steps[0] not in ("b15", "G15", "p36") else ()) + tuple(steps)
 
 
 def kit_adapter(plan):
@@ -401,6 +404,7 @@ def main():
     ap.add_argument("--lim28-off", action="store_true", help="disable high-ISO LIM28 spatial limiter (U16/U17, or Z16/Z17 with --nrs-off/--nr-off)")
     ap.add_argument("--ddxbase", action="store_true", help="with an open-gate apply/putback: include ddxbase_fx3_v1 open-gate dead/hot-pixel fix (b15/a16/b16 apply, b17/a17 putback; offline-emulated only, NOT yet run on a physical FX3 / FX3A)")
     ap.add_argument("--awb", action="store_true", help="with an open-gate apply/putback: include awb_fx2_fx3_v1 FX2 AWB Priority tuning (G15/G16 apply, G17 putback; offline-emulated only)")
+    ap.add_argument("--pal25-hevc422", action="store_true", help="with an open-gate apply/putback: include pal25_hevc_422_fx3_v1 (p36/p37 apply, p38 putback; XAVC S 4K 25p 4:2:2 10-bit 140M -> HEVC 4:2:2 10-bit; OFFLINE-EMULATED ONLY)")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
@@ -420,8 +424,10 @@ def main():
         raise SystemExit("--ddxbase goes with an open-gate apply or put back (use ddxbase / ddxbase-putback standalone). Nothing was sent.")
     if a.awb and not state:
         raise SystemExit("--awb goes with an open-gate apply or put back (use awb / awb-putback standalone). Nothing was sent.")
+    if a.pal25_hevc422 and not state:
+        raise SystemExit("--pal25-hevc422 goes with an open-gate apply or put back (use pal25-hevc422 / pal25-hevc422-putback standalone). Nothing was sent.")
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
-    if (any_nr or a.awb) and a.what in ("ddxbase-check", "awb-check"):
+    if (any_nr or a.awb or a.pal25_hevc422) and a.what in ("ddxbase-check", "awb-check", "pal25-hevc422-check"):
         raise SystemExit("%s is read-only; write flags apply to write forms only. Nothing was sent." % a.what)
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
@@ -435,11 +441,13 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "awb")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "awb", "pal25-hevc422")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.awb:
         steps = steps + STEPS["awb"] if a.what in APPLIES else STEPS["awb-putback"] + steps
+    if a.pal25_hevc422:
+        steps = steps + STEPS["pal25-hevc422"] if a.what in APPLIES else STEPS["pal25-hevc422-putback"] + steps
     if a.what in NR_STATES:
         steps = nr_steps(a.what == "nr-off", a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=True)
     elif any_nr:
@@ -485,10 +493,15 @@ def main():
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
-    if a.what in ("ddxbase-check", "awb-check"):
+    if a.what in ("ddxbase-check", "awb-check", "pal25-hevc422-check"):
         say("This is READ-ONLY (zero memory writes): %s." % fx3_run.WRITE_STEPS[STEPS[a.what][0]][2])
     else:
         say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+    if a.what in PAL25_HEVC422_STATES or a.pal25_hevc422:
+        say("PAL 25p HEVC 4:2:2 10-bit (pal25_hevc_422_fx3_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        say("  Changes appFw.so PT_LOAD[0] VPC 2 -> 7 (mov w0, #2 -> mov w0, #7) via COW mprotect, turning XAVC S 4K 25p 4:2:2 10-bit 140M into HEVC 4:2:2 10-bit.")
+        say("  FX3A 2.02 note: p36 verifies all 5 appFw.so guards live before p37 writes (FX3A appFw.so was not separately unpacked locally).")
+        say("  RateCheck::Normal_HEVC_Long_4K note: libmpr.so has vq=14 (140M) rows only for fps_cls=3 (24p), not fps_cls=2 (25p), so 25p 140M returns rate_class=0 unless card-speed check is disabled or norm_fps maps 2->3.")
     if a.what in DDX_STATES or a.ddxbase:
         say("OPEN-GATE DEAD/HOT-PIXEL FIX (ddxbase_fx3_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON A PHYSICAL FX3 OR FX3A.")
         say("  The identical IMX510 mechanism was hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).")
@@ -514,7 +527,7 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
-    elif a.what in DDX_STATES + AWB_STATES:
+    elif a.what in DDX_STATES + AWB_STATES + PAL25_HEVC422_STATES:
         pass
     elif applying:
         say("The first kit ran on an FX3 (2026-11-24): open gate recorded and the screen showed 3:2. New since then and not run yet: step L19")
@@ -585,6 +598,9 @@ def main():
             % ("applied" if applying else "put back"))
     if any(k in ("G16", "G17") for k in steps):
         say("FX2-style AWB Priority tuning (awb_fx2_fx3_v1) %s. Put back with awb-putback or a 10-second battery pull."
+            % ("applied" if applying else "put back"))
+    if any(k in ("p37", "p38") for k in steps):
+        say("PAL 25p HEVC 4:2:2 10-bit (pal25_hevc_422_fx3_v1, OFFLINE-EMULATED ONLY) %s. Put back with pal25-hevc422-putback or a 10-second battery pull."
             % ("applied" if applying else "put back"))
     if a.what == "apply4224":
         say("THE 4224x2816 STATE. Record a few seconds in XAVC HS 4K at 24p first, stop, and check the clip on a computer; then XAVC S 4K.")

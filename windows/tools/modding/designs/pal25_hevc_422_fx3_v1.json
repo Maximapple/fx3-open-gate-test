@@ -1,0 +1,81 @@
+{
+ "schema_version": 1,
+ "design": "pal25_hevc_422_fx3_v1",
+ "build": "fx3_702",
+ "camera": "FX3 (ILME-FX3) 7.02 / FX3A (ILME-FX3A) 2.02",
+ "title": "PAL 25p HEVC 4:2:2 10-bit via XAVC S 4K 4:2:2 10-bit 140M (volatile RAM COW mprotect)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 NOT YET RUN ON PHYSICAL HARDWARE",
+ "target_library": "appFw.so",
+ "persistent_writes": false,
+ "artifact_sha256": {
+  "appFw.so": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+ },
+ "patches": [
+  {
+   "id": "CONV-VPC",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "infra_wrapper_mpr::detail::convert2MovieMainParams",
+   "file_off": "0x2e69eb0",
+   "va": "0x2e69eb0",
+   "length": 4,
+   "old": "40008052",
+   "new": "e0008052",
+   "note": "XAVC S 4K 4:2:2 10-bit VPC: mov w0, #2 -> mov w0, #7"
+  },
+  {
+   "id": "MPR-VPC",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "infra_wrapper_mpr::detail::mpr_SetMovieRecParam",
+   "file_off": "0x2e6edb0",
+   "va": "0x2e6edb0",
+   "length": 4,
+   "old": "40008052",
+   "new": "e0008052",
+   "note": "XAVC S 4K chroma==1 VPC: mov w0, #2 -> mov w0, #7 (stored at [x29, #0x480])"
+  }
+ ],
+ "guards": [
+  {
+   "binary": "appFw.so",
+   "file_off": "0x0",
+   "va": "0x0",
+   "length": 16,
+   "bytes": "7f454c46020101030000000000000000",
+   "note": "ELF64 header magic"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2e69ea0",
+   "va": "0x2e69ea0",
+   "length": 16,
+   "bytes": "a0008052fdffff1760008052fbffff17",
+   "note": "convert2MovieMainParams aligned pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2e69ec0",
+   "va": "0x2e69ec0",
+   "length": 16,
+   "bytes": "f55b42a9f76343a9f96b44a9fb7345a9",
+   "note": "convert2MovieMainParams aligned post-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2e6eda0",
+   "va": "0x2e6eda0",
+   "length": 16,
+   "bytes": "20486038610000102088208b00001fd6",
+   "note": "mpr_SetMovieRecParam aligned pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2e6edc0",
+   "va": "0x2e6edc0",
+   "length": 16,
+   "bytes": "1f04007120030054f55800b0db0800d0",
+   "note": "mpr_SetMovieRecParam aligned post-guard"
+  }
+ ]
+}

@@ -103,6 +103,12 @@ for L in 16 17; do
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_awb_fx2_fx3_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_G$L.so"
 done
 fi
+# PAL 25p HEVC 4:2:2 10-bit (pal25_hevc_422_fx3_v1; offline-emulated only): read-only check (p36), COW apply (p37), putback (p38).
+if [ "$MODE" = "--only-pal25-hevc422" ] || [ "$MODE" = "" ]; then
+for L in 36 37 38; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_pal25_hevc_422_fx3_v1.h"' pal25_hevc_422.c -o "$H/libJit_fx3_p$L.so"
+done
+fi
 cd "$H"
 hash_file() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -111,7 +117,9 @@ if [ "$MODE" = "--only-ddxbase" ]; then
   for N in b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 elif [ "$MODE" = "--only-awb" ]; then
   for N in G15 G16 G17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
+elif [ "$MODE" = "--only-pal25-hevc422" ]; then
+  for N in p36 p37 p38; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 else
   for L in 5 6 16 17 19 20; do echo "$(hash_file libJit_fx3_L$L.so) $(wc -c < libJit_fx3_L$L.so | tr -d ' ') level $L"; done
-  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 G15 G16 G17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
+  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 G15 G16 G17 p36 p37 p38; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 fi

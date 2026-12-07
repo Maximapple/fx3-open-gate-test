@@ -57,6 +57,9 @@
 | `playback_fix_putback.cmd` | Puts the playback step back | Yes: memory only |
 | `ddxbase_apply.cmd` | **Optional, offline-emulated only (NOT yet run on a physical FX3 / FX3A).** Open-gate dead/hot-pixel fix (`ddxbase_fx3_v1`: `b15` check, `a16` cave, `b16` commit word). Can also be combined via `--ddxbase` | **Yes: memory only** |
 | `ddxbase_putback.cmd` | Puts `ddxbase_fx3_v1` back (`b17` commit word first, then `a17` cave zeroed) | Yes: memory only |
+| `pal25_hevc422_check.cmd` | **READ-ONLY** check (`p36`) for `pal25_hevc_422_fx3_v1`: verifies all 5 `appFw.so` guards (`0x0..0x10` + aligned pre/post guards) and both VPC sites (`0x2e69eb0`, `0x2e6edb0`), zero writes | No |
+| `pal25_hevc422_apply.cmd` | **PAL 25p HEVC 4:2:2 10-bit (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE):** `p36` check + `p37` (`appFw.so` `PT_LOAD[0]` volatile COW `mprotect` + I/D-cache sync: `mov w0, #2` -> `mov w0, #7`, VPC `2 -> 7`), turning XAVC S 4K 25p 4:2:2 10-bit 140M into HEVC 4:2:2 10-bit while leaving sibling codecs unchanged. Can also be combined with an open-gate apply via `--pal25-hevc422`. **FX3A 2.02 note:** `p36` verifies all 5 `appFw.so` guards live before `p37` writes (FX3A `appFw.so` was not separately unpacked locally). **Card-speed note:** `libmpr.so` `RateCheck::Normal_HEVC_Long_4K` (`0x10359c` -> GOT `0x2faa78` -> table `0x307990`) lists `vq=14` (140M) rows `[14]`/`[15]` only for `fps_cls=3` (24p), with no stock `fps_cls=2` (25p) row, so 25p 140M returns `rate_class=0` unless the card-speed check is disabled (`cardspeed` step) or `norm_fps` maps `2 -> 3` | **Yes: memory only** |
+| `pal25_hevc422_putback.cmd` | Puts `pal25_hevc_422_fx3_v1` back (`p38` restores `appFw.so` VPC `7 -> 2`) | Yes: memory only |
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 
