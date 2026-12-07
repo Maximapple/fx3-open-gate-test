@@ -66,6 +66,8 @@
 
 Nothing in this kit writes to the camera's firmware or to its settings.
 
+- **Erlla Method 05 (`lens_af_bypass`, 3rd-party lens AF filter): N/A on FX3 7.02.** Direct disassembly of `cpapp-b.bin` (`0x108000` base, SHA-256 `c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba`) confirms `info7` (`0x391584`, `memcpy` at `0x3915be` -> `[0x138dd48]+0x21` and `0x3915d6` -> `+0x116`), `info8` (`0x390918`, `memcpy` at `0x39094e` -> `[0x138dd48]+0x44`), and `info3D` (`0x390b24`, `memcpy` at `0x390b5a` -> `[0x138dd48]+0x139`) copy unfiltered via `0x558400` (`memcpy`), with no `((lens_id >> 14) > 2)` compatibility gate or `+0x2a`/`0x16` `bzero` filter (same as A7S III 5.01).
+
 ## One USB connection, and the desktop window (2026-11-29, not run on an FX3 yet)
 
 - **One connection for the whole run.** Every write launcher now sends all its steps in **one** USB connection: plug in once and leave the cable in until the script says it is finished. The script starts with this kit's read-only check (the same program `check_readonly` runs) in that connection and writes nothing unless it says VERDICT READY, so a separate `check_readonly` run first is no longer needed. Each step is still the same pinned program, checked the same way, and the run stops at the first step that does not end in DONE or NOTHING TO DO. This way of running has worked on an A7 IV and an FX2; **it has not run on an FX3 yet**. If a run stops at its second step saying the camera may not take a second program in one session, cold boot and run it again with `--replug` added (the old way: one connection per step, with an unplug and replug between, after a saved READY check).
