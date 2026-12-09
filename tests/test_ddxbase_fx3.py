@@ -410,11 +410,14 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, include_base_factory=True, 
     ))
     if mode == still_mode:
         rect_x, rect_y, rect_w = still_rect[0], still_rect[1], still_rect[2]
+        slice_y = rect_y
     elif mode == crop_mode:
         rect_x, rect_y, rect_w = crop_rect[0], crop_rect[1], crop_rect[2]
+        slice_y = rect_y
     else:
         rect_x, rect_w = slices[split_ch]
         rect_y = stock_y if rect_h == stock_h else 0
+        slice_y = 8 if rect_h == 2832 else rect_y
     mu.mem_write(RECT, struct.pack("<HHii", rect_h, rect_w, rect_y, rect_x))
     mu.mem_write(IMG5, struct.pack("<IB", mode, split_ch | flip_bits))
 
@@ -476,17 +479,21 @@ def _run_thumb_ddx(fw_bytes, mode, rect_h, split_ch, include_base_factory=True, 
     if trace["fast_dma_called"]:
         assert trace["hw_origin"] == (0, 0)
         for buf in trace["dma_lists"]:
-            corrected.extend(_unpack_ddx_sram(buf, rect_x, rect_y))
+            corrected.extend(_unpack_ddx_sram(buf, rect_x, slice_y))
     elif trace["mismatch_called"]:
-        assert trace["hw_origin"] == (rect_x, rect_y)
+        base_ok = include_base_factory or include_base_user
+        live_patched = fw_bytes[0x79655C - BASE:0x79655C - BASE + 4] == bytes.fromhex("34f3f0bc")
+        exp_hw_y = slice_y if (live_patched and base_ok and (mode & ~0x2000) in (0x08C0, 0x0820) and rect_h > 2408) else rect_y
+        assert trace["hw_origin"] == (rect_x, exp_hw_y), f"hw_origin={trace['hw_origin']} expected {(rect_x, exp_hw_y)}"
+        hw_ox, hw_oy = trace["hw_origin"]
         sram_base = 0xFF080000 if split_ch == 1 else 0xFF0B0000
         hw_base_off = 0 if split_ch == 1 else 0x30000
         for off, ln in zip(trace["sram_offs"], trace["sram_lens"]):
             if ln > 0:
-                corrected.extend(_unpack_ddx_sram(bytes(mu.mem_read(sram_base + (off - hw_base_off), ln)), 0, 0))
+                corrected.extend(_unpack_ddx_sram(bytes(mu.mem_read(sram_base + (off - hw_base_off), ln)), rect_x - hw_ox, slice_y - hw_oy))
     expected_all = [
         (x, y) for (x, y) in (FX3_FACTORY_PIXELS + FX3_USER_PIXELS)
-        if rect_x <= x < rect_x + rect_w and rect_y <= y < rect_y + rect_h
+        if rect_x <= x < rect_x + rect_w and slice_y <= y < slice_y + rect_h
     ]
     return trace, sorted(set(corrected)), sorted(set(expected_all))
 
@@ -496,7 +503,7 @@ class DdxBaseFx3Tests(unittest.TestCase):
         full = json.loads((DES / "ddxbase_fx3_v1.json").read_text(encoding="utf-8"))
         cave = json.loads((DES / "ddxbase_fx3_cave_v1.json").read_text(encoding="utf-8"))
         commit = json.loads((DES / "ddxbase_fx3_commit_v1.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(cave["sites"]), 39)
+        self.assertEqual(len(cave["sites"]), 44)
         self.assertEqual(len(cave["guards"]), 2)
         self.assertEqual(len(commit["sites"]), 1)
         self.assertEqual(len(commit["guards"]), 2)
@@ -594,10 +601,10 @@ class DdxBaseFx3Tests(unittest.TestCase):
         self.assertIn("verdict: READY: all guards and sites stock", out)
         self.assertEqual(bytes(ram), stock)
 
-        # 2. Apply cave (a16) -> 39 writes, b15 flags partial
+        # 2. Apply cave (a16) -> 44 writes, b15 flags partial
         out, st = _run_write_elf(a16, ram)
         self.assertIn("DONE: every site holds the target bytes (apply)", out)
-        self.assertEqual(len(st["writes"]), 39)
+        self.assertEqual(len(st["writes"]), 44)
         out_p, _ = _run_check_elf(b15, ram)
         self.assertIn("NOT READY: partial or foreign state", out_p)
 
@@ -624,13 +631,13 @@ class DdxBaseFx3Tests(unittest.TestCase):
         self.assertIn("NOTHING TO DO", out_a)
         self.assertIn("NOTHING TO DO", out_b)
 
-        # 6. Putback: b17 FIRST (1 write), then a17 (39 writes) -> bit-exact stock restored
+        # 6. Putback: b17 FIRST (1 write), then a17 (44 writes) -> bit-exact stock restored
         out, st = _run_write_elf(b17, ram)
         self.assertIn("DONE: every site holds the target bytes (put back)", out)
         self.assertEqual(len(st["writes"]), 1)
         out, st = _run_write_elf(a17, ram)
         self.assertIn("DONE: every site holds the target bytes (put back)", out)
-        self.assertEqual(len(st["writes"]), 39)
+        self.assertEqual(len(st["writes"]), 44)
         self.assertEqual(bytes(ram), stock)
         out, _ = _run_check_elf(b15, ram)
         self.assertIn("verdict: READY: all guards and sites stock", out)
@@ -664,10 +671,10 @@ class DdxBaseFx3Tests(unittest.TestCase):
 
         # 8. Readback-failure rollbacks restore bit-exact state
         for so, base_img, fail_pts in (
-            (a16, stock, (1, 20, 39)),
+            (a16, stock, (1, 20, 44)),
             (b16, stock, (1,)),
             (b17, bytes(expected_applied), (1,)),
-            (a17, bytes(expected_applied), (1, 20, 39)),
+            (a17, bytes(expected_applied), (1, 20, 44)),
         ):
             for k in fail_pts:
                 bad = bytearray(base_img)
@@ -700,22 +707,25 @@ class DdxBaseFx3Tests(unittest.TestCase):
                 self.assertEqual(got, exp)
 
         # 2. Unpatched open gate -> reproduces the bug (got != exp)
-        for ch in (1, 2):
-            tr, got, exp = _run_thumb_ddx(stock, 0x08C0, 2848, ch)
-            self.assertTrue(tr["mismatch_called"] and not tr["cave_entered"])
-            self.assertNotEqual(got, exp)
+        for h in (2848, 2832):
+            for ch in (1, 2):
+                tr, got, exp = _run_thumb_ddx(stock, 0x08C0, h, ch)
+                self.assertTrue(tr["mismatch_called"] and not tr["cave_entered"])
+                self.assertEqual(tr["hw_origin"][1], 0)
+                self.assertNotEqual(got, exp)
 
         # 3. Cave-only (before b16 commit) -> cave unreachable
         tr, _, _ = _run_thumb_ddx(cave_only, 0x08C0, 2848, 1)
         self.assertFalse(tr["cave_entered"])
 
-        # 4. Patched open gate (2848 & 2832, all 4 drive modes, L+R) -> BASE redirect, exact pixels!
+        # 4. Patched open gate (2848 hw_y=0 & 2832 hw_y=8, all 4 drive modes, L+R) -> BASE redirect, exact pixels!
         for h in (2848, 2832):
             for dm in (0x08C0, 0x28C0, 0x0820, 0x2820):
                 for ch in (1, 2):
                     tr, got, exp = _run_thumb_ddx(patched, dm, h, ch)
                     self.assertTrue(tr["cave_entered"] and tr["mismatch_called"] and not tr["fast_dma_called"])
                     self.assertEqual(tr["lookup_calls"], 2)
+                    self.assertEqual(tr["hw_origin"][1], 8 if h == 2832 else 0)
                     self.assertEqual(got, exp)
 
         # 5. Flip H / Flip V combinations
@@ -732,15 +742,44 @@ class DdxBaseFx3Tests(unittest.TestCase):
         self.assertEqual(tr_c["lookup_calls"], 1)
         self.assertEqual(got_c, exp_c)
 
-        # 7. Missing BASE fallback -> graceful fallback without crash
-        tr_nb, _, _ = _run_thumb_ddx(patched, 0x08C0, 2848, 1, include_base_factory=False, include_base_user=False)
-        self.assertEqual(tr_nb["lookup_calls"], 2)
-        self.assertTrue(tr_nb["mismatch_called"])
+        # 7. Missing BASE fallback -> graceful fallback without crash (and h=2832 leaves rect_y untouched at 0)
+        for h in (2848, 2832):
+            tr_nb, _, _ = _run_thumb_ddx(patched, 0x08C0, h, 1, include_base_factory=False, include_base_user=False)
+            self.assertEqual(tr_nb["lookup_calls"], 2)
+            self.assertTrue(tr_nb["mismatch_called"])
+            self.assertEqual(tr_nb["hw_origin"][1], 0)
 
         # 8. DDX disabled -> fast pass-through
         tr_off, got_off, _ = _run_thumb_ddx(patched, 0x08C0, 2848, 1, ddx_disabled=True)
         self.assertEqual(tr_off["lookup_calls"], 1)
         self.assertEqual(got_off, [])
+
+    @unittest.skipUnless(HAS_UNICORN, "unicorn not installed")
+    def test_foreign_cpapp_guard_refusal(self):
+        alt_env = os.environ.get("FX3A_CPAPP_B")
+        if not alt_env:
+            self.skipTest("FX3A_CPAPP_B not set")
+        alt_path = Path(alt_env)
+        if not alt_path.is_file():
+            self.skipTest(f"FX3A_CPAPP_B not found: {alt_path}")
+        alt = alt_path.read_bytes()
+        cave = json.loads((DES / "ddxbase_fx3_cave_v1.json").read_text(encoding="utf-8"))
+        commit = json.loads((DES / "ddxbase_fx3_commit_v1.json").read_text(encoding="utf-8"))
+        guards_match = all(
+            alt[int(g["ram_address"], 16) - BASE:int(g["ram_address"], 16) - BASE + len(bytes.fromhex(g["bytes"]))] == bytes.fromhex(g["bytes"])
+            for g in cave["guards"] + commit["guards"]
+        )
+        if guards_match:
+            self.skipTest("FX3A_CPAPP_B shares FX3 7.02 guard bytes (identity gate handled by fx3_run/fx3_apply)")
+        ram = bytearray(alt)
+        out_b15, _ = _run_check_elf(HFX / fx3_run.WRITE_STEPS["b15"][0], ram)
+        self.assertIn("verdict: NOT READY:", out_b15)
+        self.assertEqual(bytes(ram), alt)
+        for step in ("a16", "b16", "b17", "a17"):
+            out, st = _run_write_elf(HFX / fx3_run.WRITE_STEPS[step][0], ram)
+            self.assertEqual(len(st["writes"]), 0, step)
+            self.assertEqual(bytes(ram), alt, step)
+            self.assertIn("nothing is written", out, step)
 
 
 if __name__ == "__main__":

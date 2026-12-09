@@ -179,7 +179,7 @@ WORD_REGIONS = {"outsz2560_fx3_v1": ((SIZE_TABLE,), ()),
                 "lim28off_fx3_v1": (((0x1A45770, 0x1A45774),), ((0x8014A4, 0x8014B4), (0x801674, 0x801684), (0x1A45774, 0x1A45778))),
                 "nrslim28off_fx3_v1": (((0x1A45770, 0x1A45774),), ((0x8014A4, 0x8014B4), (0x801674, 0x801684), (0x1A45774, 0x1A45778))),
                 # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1: cave in dead-zero .text tail + single atomic commit word)
-                "ddxbase_fx3_cave_v1": (((0xACAF40, 0xACAFDC),), ((0xACAF30, 0xACAF40), (0xACAFDC, 0xACAFEC))),
+                "ddxbase_fx3_cave_v1": (((0xACAF40, 0xACAFF0),), ((0xACAF30, 0xACAF40), (0xACAFF0, 0xACB000))),
                 "ddxbase_fx3_commit_v1": (((0x79655C, 0x796560),), ((0x79654C, 0x79655C), (0x796560, 0x796570)))}
 
 

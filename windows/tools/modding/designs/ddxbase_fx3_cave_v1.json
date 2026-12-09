@@ -34,7 +34,7 @@
   {
    "ram_address": "0xacaf50",
    "old": "00000000",
-   "new": "026f3ed1",
+   "new": "026f49d1",
    "what": "cave word 4"
   },
   {
@@ -52,7 +52,7 @@
   {
    "ram_address": "0xacaf5c",
    "old": "00000000",
-   "new": "f44538d0",
+   "new": "f44543d0",
    "what": "cave word 7"
   },
   {
@@ -70,7 +70,7 @@
   {
    "ram_address": "0xacaf68",
    "old": "00000000",
-   "new": "33d1b3f8",
+   "new": "3ed1b3f8",
    "what": "cave word 10"
   },
   {
@@ -88,7 +88,7 @@
   {
    "ram_address": "0xacaf74",
    "old": "00000000",
-   "new": "2dd9b2f8",
+   "new": "38d9b2f8",
    "what": "cave word 13"
   },
   {
@@ -100,7 +100,7 @@
   {
    "ram_address": "0xacaf7c",
    "old": "00000000",
-   "new": "29d00fb4",
+   "new": "34d00fb4",
    "what": "cave word 15"
   },
   {
@@ -190,56 +190,86 @@
   {
    "ram_address": "0xacafb8",
    "old": "00000000",
-   "new": "0df1280e",
+   "new": "1cf0020f",
    "what": "cave word 30"
   },
   {
    "ram_address": "0xacafbc",
    "old": "00000000",
-   "new": "9ee80f00",
+   "new": "09d02888",
    "what": "cave word 31"
   },
   {
    "ram_address": "0xacafc0",
    "old": "00000000",
-   "new": "1cf0020f",
+   "new": "40f62031",
    "what": "cave word 32"
   },
   {
    "ram_address": "0xacafc4",
    "old": "00000000",
-   "new": "18bf6a46",
+   "new": "091a03dd",
    "what": "cave word 33"
   },
   {
    "ram_address": "0xacafc8",
    "old": "00000000",
-   "new": "caf4c0fd",
+   "new": "686800eb",
    "what": "cave word 34"
   },
   {
    "ram_address": "0xacafcc",
    "old": "00000000",
-   "new": "0eb0cbf4",
+   "new": "51006860",
    "what": "cave word 35"
   },
   {
    "ram_address": "0xacafd0",
    "old": "00000000",
-   "new": "c7bacaf4",
+   "new": "01200df1",
    "what": "cave word 36"
   },
   {
    "ram_address": "0xacafd4",
    "old": "00000000",
-   "new": "bbfdcbf4",
+   "new": "280e9ee8",
    "what": "cave word 37"
   },
   {
    "ram_address": "0xacafd8",
    "old": "00000000",
-   "new": "c3ba00bf",
+   "new": "0f0018bf",
    "what": "cave word 38"
+  },
+  {
+   "ram_address": "0xacafdc",
+   "old": "00000000",
+   "new": "6a46caf4",
+   "what": "cave word 39"
+  },
+  {
+   "ram_address": "0xacafe0",
+   "old": "00000000",
+   "new": "b5fd0eb0",
+   "what": "cave word 40"
+  },
+  {
+   "ram_address": "0xacafe4",
+   "old": "00000000",
+   "new": "cbf4bcba",
+   "what": "cave word 41"
+  },
+  {
+   "ram_address": "0xacafe8",
+   "old": "00000000",
+   "new": "caf4b0fd",
+   "what": "cave word 42"
+  },
+  {
+   "ram_address": "0xacafec",
+   "old": "00000000",
+   "new": "cbf4b8ba",
+   "what": "cave word 43"
   }
  ],
  "guards": [
@@ -249,7 +279,7 @@
    "what": "16-byte dead-zero guard bracketing cave"
   },
   {
-   "ram_address": "0xacafdc",
+   "ram_address": "0xacaff0",
    "bytes": "00000000000000000000000000000000",
    "what": "16-byte dead-zero guard bracketing cave"
   }

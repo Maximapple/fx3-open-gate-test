@@ -478,13 +478,13 @@ def main():
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
     if a.what == "ddxbase-check":
-        say("This is READ-ONLY (zero memory writes): it checks all 4 guards, 39 cave words and 1 commit word of ddxbase_fx3_v1.")
+        say("This is READ-ONLY (zero memory writes): it checks all 4 guards, 44 cave words and 1 commit word of ddxbase_fx3_v1.")
     else:
         say("This WRITES into the running camera's memory (not its firmware, not its settings).")
     if a.what in DDX_STATES or a.ddxbase:
         say("OPEN-GATE DEAD/HOT-PIXEL FIX (ddxbase_fx3_v1): OFFLINE-EMULATED ONLY — NOT YET RUN ON A PHYSICAL FX3 OR FX3A.")
         say("  The identical IMX510 mechanism was hardware-proven on ZV-E1 2.02 (ArcaneLantern/zve1-open-gate-test#34).")
-        say("  Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 39 cave words at 0xacaf40..0xacafdc (a16), step 2 writes 1 commit word at 0x79655c (b16)")
+        say("  Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 44 cave words at 0xacaf40..0xacaff0 (a16), step 2 writes 1 commit word at 0x79655c (b16)")
         say("  so open-gate 0x8c0/0x28c0/0x820/0x2820 redirects its DDX defect lookup to Sony's full-sensor 0x8000 BASE list; stock modes pass through untouched.")
         say("  Put back restores 0x79655c FIRST (b17), then zeroes the cave (a17). A cold boot (battery out for 10 seconds) also returns it to stock.")
     if a.what in ("playback", "playback-putback"):

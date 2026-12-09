@@ -1,7 +1,7 @@
 /* FX3 7.02 ddxbase (open-gate BASE defect-map redirect) state checker. READ-ONLY.
  * Reuses fx3read.c (unmodified) for syscalls, output, and the single read-only
  * coprocessor transfer call (direction 0: coprocessor -> main memory).
- * Reads all 4 guards (cave + commit site), all 39 cave words, and the 1 commit word
+ * Reads all 4 guards (cave + commit site), all 44 cave words, and the 1 commit word
  * at 0x79655c and reports READY (stock), APPLIED (target), or NOT READY. Zero write paths. */
 #define constructor unused
 #include "fx3read.c"

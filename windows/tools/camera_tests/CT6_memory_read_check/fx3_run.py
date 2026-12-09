@@ -131,14 +131,14 @@ WRITE_STEPS = {
     "Z17": ("libJit_fx3_Z17.so", "d2b88cfa2824234279ed14d84e967248595118ef39f5deb04e18d65259a2106b", "put back spatial NR + LIM28 bypass nrslim28off_fx3_v1"),
     # b15 / a16 / a17 / b16 / b17: open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A;
     # identical IMX510 mechanism hardware-proven on ZV-E1 2.02 in ArcaneLantern/zve1-open-gate-test#34).
-    # Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 39 cave words into the dead-zero text tail 0xacaf40..0xacafdc (a16);
+    # Atomic 2-step build in cpapp-b.bin RAM: step 1 writes 44 cave words into the dead-zero text tail 0xacaf40..0xacaff0 (a16);
     # step 2 commits 1 single 4-byte word at 0x79655c (b16) so open-gate 0x8c0/0x28c0/0x820/0x2820 redirects its DDX lookup to
-    # Sony's full-sensor 0x8000 BASE defect list.
-    "b15": ("libJit_fx3_b15.so", "f7449a72fdae7ef02f1cf92110eb5c26b834a6ded4da97e097e80ff5890cb2f9", "check (read-only) ddxbase_fx3_v1: all 4 guards, 39 cave words and 1 commit word; no write"),
-    "a16": ("libJit_fx3_a16.so", "4e0667786a9bfb6b0337e1fefd780bdc5a3a19ea128c6f4e73e04aea78d6b364", "apply ddxbase_fx3_v1 step 1 (cave: 39 dead-code words at 0xacaf40..0xacafdc)"),
-    "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
-    "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
-    "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # Sony's full-sensor 0x8000 BASE defect list (including +8-row vertical origin offset for 4224x2816 h=2832).
+    "b15": ("libJit_fx3_b15.so", "fd791362212c85d0569f34c6d4e676acd6cdcec0ea22e5aa7532575b166bd2d3", "check (read-only) ddxbase_fx3_v1: all 4 guards, 44 cave words and 1 commit word; no write"),
+    "a16": ("libJit_fx3_a16.so", "939728125d436390f8b62285f9d08ab4b57b24807baf6ab18f43786545e16635", "apply ddxbase_fx3_v1 step 1 (cave: 44 dead-code words at 0xacaf40..0xacaff0)"),
+    "a17": ("libJit_fx3_a17.so", "6ce253197b70b600c0d774af3f59fcc590dae1698e3abc9a87ec26ee980426e5", "put back ddxbase_fx3_v1 step 2 (zero 44 cave words at 0xacaf40..0xacaff0)"),
+    "b16": ("libJit_fx3_b16.so", "e460295e26f7baec7dd784b0ed2a17edfe02e59621294d2535bed38fcda21df0", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
+    "b17": ("libJit_fx3_b17.so", "33d7151993c8b2c0e6bfe73e0fee68e366ac39362e21a8f4a79fcea3525ae38a", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
@@ -161,6 +161,11 @@ EARLIER_LIBS = {
     "671de524a2848830c89764420b69f4417a92cc249b5f5a6726f9fbaac9080079": "2026-11-25 P30 (single-page avdec8k_fx3_v1 put back)",
     "12be489709ebcc7d0be68a08524b64da5d32240e49e880ea320f05ffbd6b601e": "2026-11-29 P29 (6-page avdec32_fx3_v1)",
     "a13c0a4832caa0d0cd641c703974e82f01f36c8544753f5873b60fff46e6eb6a": "2026-11-29 P30 (6-page avdec32_fx3_v1 put back)",
+    "f7449a72fdae7ef02f1cf92110eb5c26b834a6ded4da97e097e80ff5890cb2f9": "2026-12-03 b15 (ddxbase_fx3_v1 39-word check)",
+    "4e0667786a9bfb6b0337e1fefd780bdc5a3a19ea128c6f4e73e04aea78d6b364": "2026-12-03 a16 (ddxbase_fx3_v1 39-word cave apply)",
+    "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178": "2026-12-03 a17 (ddxbase_fx3_v1 39-word cave putback)",
+    "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476": "2026-12-03 b16 (ddxbase_fx3_v1 commit apply)",
+    "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2": "2026-12-03 b17 (ddxbase_fx3_v1 commit putback)",
 }
 EXTRA_LIBS = {}                                   # --remove-library: one more file, named by its SHA-256 on the command line
 
