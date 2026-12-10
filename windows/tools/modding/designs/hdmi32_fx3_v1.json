@@ -24,7 +24,8 @@
   "hdmi32_pro_fx3_v1"
  ],
  "summary": {
-  "sites": 15,
+  "sites": 16,
+  "unique_sites": 15,
   "bytes": 60,
   "guards": 9,
   "all_words_4byte_aligned": true,
@@ -32,58 +33,64 @@
  },
  "sites": [
   {
+   "ram_address": "0x1df800",
+   "old": "0020acf8",
+   "new": "080c1de0",
+   "note": "picture_ratio 3:2 HDMI pillarbox phase-1 @ 0x1df800 (lsrs r0, r1, #16; b 0x1df840)"
+  },
+  {
    "ram_address": "0x1df7f8",
    "old": "0020acf8",
    "new": "080c21e0",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df7f8 (4B aligned, 0x1df800 last)"
+   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df7f8 (4B aligned, phase-1 active)"
   },
   {
    "ram_address": "0x1df7fc",
    "old": "04102de0",
    "new": "0320ece7",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df7fc (4B aligned, 0x1df800 last)"
+   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df7fc (4B aligned, phase-1 active)"
   },
   {
    "ram_address": "0x1df80c",
    "old": "1de08ab2",
    "new": "f4e78ab2",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df80c (4B aligned, 0x1df800 last)"
+   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df80c (4B aligned, phase-1 active)"
   },
   {
    "ram_address": "0x1df808",
    "old": "0200080c",
    "new": "002bf7d0",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df808 (4B aligned, 0x1df800 last)"
+   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df808 (4B aligned, phase-1 active)"
   },
   {
    "ram_address": "0x1df804",
    "old": "0000acf8",
    "new": "4ff0020e",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df804 (4B aligned, 0x1df800 last)"
+   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df804 (4B aligned, phase-1 active)"
   },
   {
    "ram_address": "0x1df800",
-   "old": "0020acf8",
+   "old": "080c1de0",
    "new": "022af9d1",
-   "note": "picture_ratio 3:2 HDMI pillarbox word @ 0x1df800 (4B aligned, 0x1df800 last)"
-  },
-  {
-   "ram_address": "0x1dfb68",
-   "old": "88470728",
-   "new": "88470425",
-   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB @ 0x1dfb68"
-  },
-  {
-   "ram_address": "0x1dfb6c",
-   "old": "26d80325",
-   "new": "09240728",
-   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB @ 0x1dfb6c"
+   "note": "picture_ratio 3:2 HDMI pillarbox phase-2 final word @ 0x1df800"
   },
   {
    "ram_address": "0x1dfb70",
    "old": "0824dfe8",
    "new": "24d8dfe8",
-   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB @ 0x1dfb70"
+   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB (bhi before cmp) @ 0x1dfb70"
+  },
+  {
+   "ram_address": "0x1dfb6c",
+   "old": "26d80325",
+   "new": "09240728",
+   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB (bhi before cmp) @ 0x1dfb6c"
+  },
+  {
+   "ram_address": "0x1dfb68",
+   "old": "88470728",
+   "new": "88470425",
+   "note": "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB (bhi before cmp) @ 0x1dfb68"
   },
   {
    "ram_address": "0x1dfbcc",

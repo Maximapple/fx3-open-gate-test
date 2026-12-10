@@ -36,10 +36,10 @@ MD = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
 
 
 def default_cpapp() -> Path:
-    env = os.environ.get("FX3_CPAPP")
+    env = os.environ.get("FX3_CPAPP") or os.environ.get("FX3_CPAPP_B")
     if env:
         return Path(env)
-    return Path.home() / ".paradev/fw_new/k1/firmware.tar_unpacked/0700_part_image/dev/nflasha8_unpacked/cpapp-b.bin"
+    return REPO / "windows/work/extracted/fx3_702/0700_part_image/dev/nflasha8_unpacked/cpapp-b.bin"
 
 
 def find_zig_cc():
@@ -230,8 +230,13 @@ def build_hdmi32_fx3_v1(img: bytes):
         ],
     )
     check_no_straddling_32bit(new_pict[:-2], 0x1DF7F8)
-    # Write entry 0x1df800 last after trampolines/branch targets are in place
-    pict_order = [0x1DF7F8, 0x1DF7FC, 0x1DF80C, 0x1DF808, 0x1DF804, 0x1DF800]
+    # Two-phase 0x1df800 write so no intermediate state in 0x1df7f8..0x1df80f exposes a torn instruction:
+    # phase 1 installs `lsrs r0, r1, #16; b #0x1df840` (stock-equivalent full-rect path), then 0x1df7f8..0x1df804
+    # are written while dead, and phase 2 installs the final word at 0x1df800 last.
+    phase1_0x1df800 = bytes.fromhex("080c") + encode_thumb_b(0x1DF802, 0x1DF840)
+    assert phase1_0x1df800 == bytes.fromhex("080c1de0")
+    assert_disasm_full(phase1_0x1df800, 0x1DF800, ["lsrs r0, r1, #0x10", "b #0x1df840"])
+    pict_tail_order = [0x1DF7F8, 0x1DF7FC, 0x1DF80C, 0x1DF808, 0x1DF804]
 
     # 2. hdmi_desqueeze_ratio (0x1dfb18) — completely stock on FX3:
     #    1.5x (code 2): 0x1dfb68..0x1dfb74 (3 aligned words; keep 0x1dfb72 `tbb [pc, r0]` first halfword `dfe8`) + 0x1dfbcc
@@ -283,23 +288,37 @@ def build_hdmi32_fx3_v1(img: bytes):
     new_crop = stock_crop[:2] + encode_thumb_b(0x5FAF1A, 0x5FAFF0)
     assert_disasm_full(new_crop, 0x5FAF18, ["cmp r0, #1", "b #0x5faff0"])
 
-    sites = []
-    for a in pict_order:
+    sites = [
+        {
+            "ram_address": "0x1df800",
+            "old": stock_pict[8:12].hex(),
+            "new": phase1_0x1df800.hex(),
+            "note": "picture_ratio 3:2 HDMI pillarbox phase-1 @ 0x1df800 (lsrs r0, r1, #16; b 0x1df840)",
+        }
+    ]
+    for a in pict_tail_order:
         off = a - 0x1DF7F8
         sites.append({
             "ram_address": hex(a),
             "old": stock_pict[off : off + 4].hex(),
             "new": new_pict[off : off + 4].hex(),
-            "note": f"picture_ratio 3:2 HDMI pillarbox word @ {a:#x} (4B aligned, 0x1df800 last)",
+            "note": f"picture_ratio 3:2 HDMI pillarbox word @ {a:#x} (4B aligned, phase-1 active)",
         })
-    for base, stock_b, new_b, label in (
-        (0x1DFB68, stock_hd15, new_hd15, "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB"),
-        (0x1DFBCC, stock_hd15b, new_hd15b, "hdmi_desqueeze_ratio 1.5x 16:9 keep 4/9 (skip 2.0x branch)"),
-        (0x1DFBD8, stock_hd20, new_hd20, "hdmi_desqueeze_ratio 2.0x (code 4) 3/8 -> 1/3 (3:1 whole frame)"),
-        (0x1DFC60, stock_hd13_165, new_hd13_165, "hdmi_desqueeze_ratio 1.3x 20/39 & 1.65x 40/99 (16:9)"),
-        (0x5FAF18, stock_crop, new_crop, "desqueeze 2.0x 4:3 centre crop disabled (0x5faf18, disjoint from S16)"),
+    sites.append({
+        "ram_address": "0x1df800",
+        "old": phase1_0x1df800.hex(),
+        "new": new_pict[8:12].hex(),
+        "note": "picture_ratio 3:2 HDMI pillarbox phase-2 final word @ 0x1df800",
+    })
+    for base, stock_b, new_b, rev, label in (
+        (0x1DFB68, stock_hd15, new_hd15, True, "hdmi_desqueeze_ratio 1.5x (code 2): set 4/9 before TBB (bhi before cmp)"),
+        (0x1DFBCC, stock_hd15b, new_hd15b, False, "hdmi_desqueeze_ratio 1.5x 16:9 keep 4/9 (skip 2.0x branch)"),
+        (0x1DFBD8, stock_hd20, new_hd20, False, "hdmi_desqueeze_ratio 2.0x (code 4) 3/8 -> 1/3 (3:1 whole frame)"),
+        (0x1DFC60, stock_hd13_165, new_hd13_165, False, "hdmi_desqueeze_ratio 1.3x 20/39 & 1.65x 40/99 (16:9)"),
+        (0x5FAF18, stock_crop, new_crop, False, "desqueeze 2.0x 4:3 centre crop disabled (0x5faf18, disjoint from S16)"),
     ):
-        for off in range(0, len(stock_b), 4):
+        offs = range(len(stock_b) - 4, -1, -4) if rev else range(0, len(stock_b), 4)
+        for off in offs:
             a = base + off
             sites.append({
                 "ram_address": hex(a),
@@ -348,7 +367,8 @@ def build_hdmi32_fx3_v1(img: bytes):
         ],
         "summary": {
             "sites": len(sites),
-            "bytes": len(sites) * 4,
+            "unique_sites": len({s["ram_address"] for s in sites}),
+            "bytes": len({s["ram_address"] for s in sites}) * 4,
             "guards": len(guards),
             "all_words_4byte_aligned": True,
             "zero_torn_thumb2_halfwords": True,
@@ -609,12 +629,21 @@ def write_expected_header(design: dict, out_path: Path):
         "",
         "static const struct ram_word ram_words[] = {",
     ]
+    first_val = {}
+    last_val = {}
     for s in sites:
         a = int(s["ram_address"], 16)
         old_b = bytes.fromhex(s["old"])
         new_b = bytes.fromhex(s["new"])
-        assert a % 4 == 0 and len(old_b) == 4 and len(new_b) == 4
+        assert a % 4 == 0 and len(old_b) == 4 and len(new_b) == 4 and old_b != new_b
+        if a in last_val:
+            assert old_b == last_val[a], f"Unchained write at {a:#x}: old {old_b.hex()} != prev new {last_val[a].hex()}"
+        else:
+            first_val[a] = old_b
+        last_val[a] = new_b
         lines.append(f"    {{ 0x{a:08x}U, {{ {hx(old_b)} }}, {{ {hx(new_b)} }} }}, /* {s['note']} */")
+    for a in first_val:
+        assert first_val[a] != last_val[a], f"Chained writes cancel out at {a:#x}"
     lines += ["};", "", "static const struct ram_guard ram_guards[] = {"]
     for g in guards:
         a = int(g["ram_address"], 16)
@@ -637,6 +666,12 @@ def main():
 
     DESIGNS_DIR.mkdir(parents=True, exist_ok=True)
     for design in (build_hdmi32_fx3_v1(img), build_hdmi32_pro_fx3_v1(img, zig_cc)):
+        seen_stock = {}
+        for s in design["sites"]:
+            a = int(s["ram_address"], 16)
+            if a not in seen_stock:
+                seen_stock[a] = bytes.fromhex(s["old"])
+                assert img[a - CP_BASE : a - CP_BASE + 4] == seen_stock[a], f"Stock mismatch at {a:#x}"
         out_json = DESIGNS_DIR / f"{design['design']}.json"
         out_h = HELPER_DIR / f"expected_words_{design['design']}.h"
         out_json.write_text(json.dumps(design, indent=1) + "\n", encoding="utf8")

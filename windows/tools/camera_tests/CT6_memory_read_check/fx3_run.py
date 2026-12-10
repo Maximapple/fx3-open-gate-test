@@ -140,13 +140,13 @@ WRITE_STEPS = {
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
     # m43..m45: Clean 3:2 pillarboxed HDMI & uncropped 3:2 anamorphic HDMI de-squeeze (hdmi32_fx3_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "m43": ("libJit_fx3_m43.so", "77cc2881a78213b22b1a2e5d73663b55f3e6bae6f7e2340c437ae87120148c09", "check (read-only) hdmi32_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m44": ("libJit_fx3_m44.so", "00796bbfd44af1c7cf6428a591335b83446f2e180c7c4a3d4360d1cef7a10512", "apply hdmi32_fx3_v1 (Clean 3:2 HDMI & uncropped 3:2 anamorphic HDMI de-squeeze; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m45": ("libJit_fx3_m45.so", "d7959d8e67aa0d50727bff8bef6944cca2e1f6d397a389acdf9bdc3421b623ff", "put back hdmi32_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m43": ("libJit_fx3_m43.so", "0df7a92e06491e4f9e85bb7b85096f0ab9a0c7fb8aa511ad1cc36d79def3ed1f", "check (read-only) hdmi32_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m44": ("libJit_fx3_m44.so", "338694bcb3418630fd50b734417d544a96439a8763d9016044c73f9d79f3322d", "apply hdmi32_fx3_v1 (Clean 3:2 HDMI & uncropped 3:2 anamorphic HDMI de-squeeze; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m45": ("libJit_fx3_m45.so", "f8e888fe88aa70ba59c28f17badebdf01b78f5804ff2a1ebcf3b26b611a01c9f", "put back hdmi32_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
     # m46..m48: HDMI Cinema OSD 3:2 (hdmi32_pro_fx3_v1; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)
-    "m46": ("libJit_fx3_m46.so", "8888f88059d448346e72805ba9c4dd86a660beb50b25655ae4eb17a9f2b53ccd", "check (read-only) hdmi32_pro_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m47": ("libJit_fx3_m47.so", "f337c083419b4412c936bba1d4b0cc4cf4dcfd12abfad6285ba118ee90908a79", "apply hdmi32_pro_fx3_v1 (HDMI VDF & chunk 0x17 3:2 OSD rect preservation; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
-    "m48": ("libJit_fx3_m48.so", "40243f635b0cc17e99ae3b6199a24bd942acb140f0c4ba1c28feb0de2932f494", "put back hdmi32_pro_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m46": ("libJit_fx3_m46.so", "6f93f228b379125b997dd79f1b28ba1903b0e51dff23dbeef789f1592033c3fa", "check (read-only) hdmi32_pro_fx3_v1: every guard and site, no write (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m47": ("libJit_fx3_m47.so", "7f0970c4c27aada8437c0721d9e9aca71bcbe7ebe3e99b9fee1e941c1006d67c", "apply hdmi32_pro_fx3_v1 (HDMI VDF & chunk 0x17 3:2 OSD rect preservation; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
+    "m48": ("libJit_fx3_m48.so", "b8eb4ebbbc3b6829f6ace5d78443e931b56896cca36f4d96c945317158da6514", "put back hdmi32_pro_fx3_v1 (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "m": 3200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
