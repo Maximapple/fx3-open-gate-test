@@ -139,9 +139,35 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # 29.97p (30p) 4-mode MULTI_REC sensor steps (0x8c0/0x28c0 + 0x820/0x2820, NTSC + PAL) + --no-meta 30p union encoder (OFFLINE-EMULATED ONLY — not yet tested on physical hardware):
+    "TO5":   ("libJit_fx3_TO5.so",   "30fa08fbe64d7d4e81eff9aa6bdb14ae32c0364766425a7686e6c52387e9d791", "apply ogsq_fx3_30_v1 (3840x2560 at 24p and 25p/30p, 4-mode MULTI_REC 0x820/0x2820+0x8c0/0x28c0 NTSC+PAL; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)"),
+    "TO6":   ("libJit_fx3_TO6.so",   "e42dd3a9acaa0f6a38cd9466b339325507b6db386150dc90b64e041fd1d530f9", "put back ogsq_fx3_30_v1 (restore 0x820/0x2820/0x8c0/0x28c0 sensor tables + records)"),
+    "TON19": ("libJit_fx3_TON19.so", "10577dca0cc4f8ccee1882d1edfcc6d94f084ff6af76f4a7898cccec2f4d4cdb", "apply ogfile2560_hs_s_fx3_v3nm (3840x2560 23.98p/25p/29.97p, --no-meta; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)"),
+    "TON20": ("libJit_fx3_TON20.so", "df354c2faa3013037d569b75eb25b83537aa1d3dd56fcced8d0b85c77d47e8e1", "put back ogfile2560_hs_s_fx3_v3nm"),
+    "TW5":   ("libJit_fx3_TW5.so",   "b7ba1ef5dd1a248b559211c13aef915ace0d8aab72fe6e648edc53ccfcadf0be", "apply ogh2816_fx3_30_v1 (4224x2816 at 24p and 25p/30p, 4-mode MULTI_REC 0x820/0x2820+0x8c0/0x28c0 NTSC+PAL; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)"),
+    "TW6":   ("libJit_fx3_TW6.so",   "d313ac2d630672b44c913c49cf0c0be81e3d7bcb8489cca1eed752f7c1bbdebf", "put back ogh2816_fx3_30_v1 (restore 0x820/0x2820/0x8c0/0x28c0 sensor tables + records)"),
 }
+_PREFIX_BASE = {
+    "L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000,
+    "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700,
+    "a": 2900, "b": 3000, "TO": 9100, "TON": 9200, "TW": 9400,
+}
+
+
+def _split_step(k):
+    for p in sorted(_PREFIX_BASE, key=len, reverse=True):
+        if k.startswith(p) and k[len(p):].isdigit():
+            return p, int(k[len(p):])
+    raise KeyError(k)
+
+
+def _step_level(k):
+    p, n = _split_step(k)
+    return _PREFIX_BASE[p] + n
+
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: _step_level(k) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
@@ -182,7 +208,8 @@ def write_result(data):
     outcome = (("CHECK " + verdict.split("verdict: ", 1)[1].split(":")[0]) if verdict else "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    lvl = str(_split_step(WHICH)[1]) if WHICH in WRITE_STEPS else WHICH[1:]
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % lvl),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED"),
@@ -421,7 +448,8 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX3: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx3/emu_fx3_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
+        lvl = str(_split_step(WHICH)[1])
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (lvl, lvl)
         return text.encode(), "canned"
     try:
         import emu_fx3

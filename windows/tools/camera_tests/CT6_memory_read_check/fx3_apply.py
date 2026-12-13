@@ -1,11 +1,15 @@
 """FX3 (ILME-FX3, 7.02) / FX3A (ILME-FX3A, 2.02): apply, or put back, the open-gate state in the camera's MEMORY.
 
-  python fx3_apply.py apply    [--no-screen] [--no-si] [--no-meta] [--only-24p] [--dry-run]
-  python fx3_apply.py putback  [--no-screen] [--no-si] [--dry-run]
+  python fx3_apply.py apply    [--30p] [--no-screen] [--no-si] [--no-meta] [--only-24p] [--dry-run]
+  python fx3_apply.py putback  [--30p] [--no-screen] [--no-si] [--dry-run]
+  python fx3_apply.py apply30  [--no-screen] [--no-si | --si] [--no-meta] [--dry-run]  (OFFLINE-EMULATED ONLY — 4-mode 0x820/0x2820+0x8c0/0x28c0)
+  python fx3_apply.py putback30 [--no-screen] [--no-si | --si] [--no-meta] [--dry-run]
   python fx3_apply.py screen | screen-putback  [--dry-run]
   python fx3_apply.py playback | playback-putback  [--dry-run]      (optional, NOT RUN ON ANY CAMERA: in-camera playback)
-  python fx3_apply.py apply4224   [--no-screen] [--no-meta | --rate300] [--dry-run]     the 4224x2816 state (NOT RUN ON A CAMERA YET)
-  python fx3_apply.py putback4224 [--no-screen] [--rate300] [--dry-run]
+  python fx3_apply.py apply4224   [--30p] [--no-screen] [--no-meta | --rate300] [--dry-run]     the 4224x2816 state (NOT RUN ON A CAMERA YET)
+  python fx3_apply.py putback4224 [--30p] [--no-screen] [--no-meta | --rate300] [--dry-run]
+  python fx3_apply.py apply4224-30 [--no-screen] [--no-meta | --rate300] [--dry-run]   (OFFLINE-EMULATED ONLY — 4-mode 4224x2816)
+  python fx3_apply.py putback4224-30 [--no-screen] [--no-meta | --rate300] [--dry-run]
   python fx3_apply.py realrows | realrows-putback [--no-screen] [--no-si] [--no-meta] [--dry-run]   its sensor step alone, into the 3840x2560 file
   every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
 
@@ -107,11 +111,16 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
-         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
-APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
+         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17"),
+         # 29.97p (30p) 4-mode MULTI_REC states (0x8c0/0x28c0 + 0x820/0x2820 NTSC+PAL; OFFLINE-EMULATED ONLY — not yet tested on physical hardware):
+         "apply30": ("TO5", "L16", "L19"), "putback30": ("L20", "L17", "TO6"),
+         "apply4224-30": ("N16", "TW5", "K16", "K19"), "putback4224-30": ("K20", "K17", "TW6", "N17")}
+APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback",
+           "apply30": "putback30", "apply4224-30": "putback4224-30"}     # the open-gate states and their put backs
+STATES_30P = ("apply30", "putback30", "apply4224-30", "putback4224-30")
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
-SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
+SI_STATES = ("apply", "putback", "realrows", "realrows-putback", "apply30", "putback30")           # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
 
@@ -246,7 +255,7 @@ def movie_session(what="apply", shown=None):
     if column != 1:                                  # the open-gate 4K modes (24p, and 30p/25p since 2026-11-26) run sensor register column 1
         say("NOTE: before this session the sensor was not in an open-gate 4K mode (register column %s, not 1)." % column)
         say("      Was the camera in Movie, at 4K 24p, 25p or 30p? If not: set it, replug, and run dump_info once more.")
-    if what in ("apply4224", "realrows"):
+    if what in ("apply4224", "apply4224-30", "realrows"):
         blk = ((decoded.get("scaler_state") or {}).get("second_scaler_block") or {}).get("words")
         say("The second scaler's block reads %s; this state as designed: %s (4224 x 2816 from column 8, scale %s)."
             % (blk, FIT_4224, "1" if what == "apply4224" else "1.1 into 3840 x 2560"))
@@ -389,9 +398,11 @@ def main():
                                                           "(and the newest saved check_readonly must say READY first)")
     ap.add_argument("--movie-check", action="store_true", help="with apply or screen: end with the read-only session in movie mode (a second connection)")
     ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
-    ap.add_argument("--no-meta", action="store_true", help="with apply: the first kit's encoder step (N19), whose MP4 headers keep saying 3840x2160")
+    ap.add_argument("--no-meta", action="store_true", help="with apply, apply30, putback30, realrows, apply4224 or apply4224-30: the encoder step without the MP4 header size")
     ap.add_argument("--only-24p", action="store_true", help="with apply: the earlier sensor step (O5: 24p only, NTSC only; the one that ran on FX3s) for L5")
-    ap.add_argument("--rate300", action="store_true", help="with apply4224 or putback4224: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
+    ap.add_argument("--30", "--30p", "--rate30", dest="rate30", action="store_true", help="with apply, putback, apply4224 or putback4224: use the 29.97p (30p) 4-mode state (apply30 / apply4224-30; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)")
+    ap.add_argument("--si", action="store_true", help="with apply / apply30 / putback / putback30: explicitly include XAVC S-I 4K at 3840x2560 (I19 / I20; default unless --no-si)")
+    ap.add_argument("--rate300", action="store_true", help="with apply4224, putback4224, apply4224-30 or putback4224-30: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
     ap.add_argument("--nr-off", action="store_true", help="disable temporal 3DNR (V16/V17) and spatial NR (Y16/Y17) in video")
     ap.add_argument("--nrv-off", action="store_true", help="disable temporal 3DNR (V16/V17) in video")
     ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrs (Y16/Y17, or Z16/Z17 with --lim28-off) in video")
@@ -400,16 +411,26 @@ def main():
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
+    if a.rate30:
+        if a.only_24p:
+            raise SystemExit("--30 / --30p / --rate30 and --only-24p say opposite things. Nothing was sent.")
+        rate30_map = {"apply": "apply30", "putback": "putback30", "apply4224": "apply4224-30", "putback4224": "putback4224-30",
+                      "apply30": "apply30", "putback30": "putback30", "apply4224-30": "apply4224-30", "putback4224-30": "putback4224-30"}
+        if a.what not in rate30_map:
+            raise SystemExit("--30 / --30p / --rate30 goes with apply, putback, apply4224 or putback4224. Nothing was sent.")
+        a.what = rate30_map[a.what]
     steps = STEPS[a.what]
     state = a.what in APPLIES or a.what in APPLIES.values()          # an open-gate state or its put back
     if a.no_screen and not state:
         raise SystemExit("--no-screen goes with the apply or the put back of a state. Nothing was sent.")
-    if a.no_si and a.what not in SI_STATES:
-        raise SystemExit("--no-si goes with apply, putback, realrows or realrows-putback (the 4224x2816 state has no XAVC S-I step). Nothing was sent.")
-    if a.no_meta and a.what not in APPLIES:
-        raise SystemExit("--no-meta goes with apply, apply4224 or realrows (the put back L20 / K20 puts back either encoder step). Nothing was sent.")
-    if a.rate300 and (a.what not in ("apply4224", "putback4224") or a.no_meta):
-        raise SystemExit("--rate300 goes with apply4224 or putback4224, and not with --no-meta. Nothing was sent.")
+    if a.si and a.no_si:
+        raise SystemExit("--si and --no-si say opposite things. Nothing was sent.")
+    if (a.no_si or a.si) and a.what not in SI_STATES:
+        raise SystemExit("--si / --no-si goes with apply, apply30, putback, putback30, realrows or realrows-putback (the 4224x2816 state has no XAVC S-I step). Nothing was sent.")
+    if a.no_meta and a.what not in APPLIES and a.what not in ("putback30", "putback4224-30"):
+        raise SystemExit("--no-meta goes with apply, apply30, putback30, apply4224, apply4224-30, putback4224-30 or realrows. Nothing was sent.")
+    if a.rate300 and (a.what not in ("apply4224", "putback4224", "apply4224-30", "putback4224-30") or a.no_meta):
+        raise SystemExit("--rate300 goes with apply4224, putback4224, apply4224-30 or putback4224-30, and not with --no-meta. Nothing was sent.")
     if a.only_24p and a.what != "apply":
         raise SystemExit("--only-24p goes with apply (the put back L6 puts back either sensor step). Nothing was sent.")
     if a.ddxbase and not state:
@@ -418,7 +439,10 @@ def main():
     if any_nr and a.what == "ddxbase-check":
         raise SystemExit("ddxbase-check is read-only; NR flags apply to write forms only. Nothing was sent.")
     if a.no_meta:
-        steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
+        if a.what in ("apply30", "putback30"):
+            steps = tuple({"L19": "TON19", "L20": "TON20"}.get(k, k) for k in steps)
+        else:
+            steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
         steps = tuple({"K19": "R19", "K20": "R20"}.get(k, k) for k in steps)
     if a.only_24p:
@@ -438,7 +462,7 @@ def main():
         extra_nr = nr_steps(applying, a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=False)
         steps = steps + extra_nr if applying else extra_nr + steps
     closing = a.what in APPLIES or a.what == "screen"  # the closing read-only session in Movie: only after the open-gate or screen steps
-    new_state = a.what in ("apply4224", "realrows")
+    new_state = a.what in ("apply4224", "realrows") or a.what in STATES_30P
     for k in steps:                                  # every library must be the pinned one before anything starts
         name, sha, _ = fx3_run.WRITE_STEPS[k]
         p = fx3_run.S3 / name
@@ -492,13 +516,22 @@ def main():
         say("  word of its decode table. Its library checks the whole code page against the firmware file, reads the processors' cache type,")
         say("  and refuses unless it can make every processor fetch the new instructions; it then writes the instructions first and the")
         say("  table word last (put back: the table word first). If anything is not as expected it writes nothing.")
-    elif a.what == "apply4224":
-        say("THE CORRECTED 4224x2816 STATE HAS NOT RUN ON AN FX3 YET. The first kit (output planes D16) froze in movie mode (issue 11):")
-        say("  D16 left the HD layout over its memory block. This kit uses N16 instead (the HD layout's last unused slot as a spacer); the same")
-        say("  twelve words ran on a PAL ZV-E1 (0 bad frames in 3,108). Its sensor step H5 recorded on an NTSC FX3 in the realrows test.")
-        say("  New here: N16, the output size (K16) and the encoder side on both encoder cores (%s). If the camera stops, restarts or shows"
-            % ("R19, 300 Mbps" if a.rate300 else "J19" if a.no_meta else "K19"))
-        say("  no picture: that is a result too; see below.")
+    elif a.what in ("apply4224", "apply4224-30"):
+        if a.what == "apply4224-30":
+            say("THE 4224x2816 (30p / 4-mode) STATE IS OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
+            say("  Sensor TW5 (4-mode 0x820/0x2820+0x8c0/0x28c0 NTSC+PAL), N16, K16, encoder %s."
+                % ("R19 (300 Mbps)" if a.rate300 else "J19 (--no-meta)" if a.no_meta else "K19"))
+        else:
+            say("THE CORRECTED 4224x2816 STATE HAS NOT RUN ON AN FX3 YET. The first kit (output planes D16) froze in movie mode (issue 11):")
+            say("  D16 left the HD layout over its memory block. This kit uses N16 instead (the HD layout's last unused slot as a spacer); the same")
+            say("  twelve words ran on a PAL ZV-E1 (0 bad frames in 3,108). Its sensor step H5 recorded on an NTSC FX3 in the realrows test.")
+            say("  New here: N16, the output size (K16) and the encoder side on both encoder cores (%s). If the camera stops, restarts or shows"
+                % ("R19, 300 Mbps" if a.rate300 else "J19" if a.no_meta else "K19"))
+            say("  no picture: that is a result too; see below.")
+    elif a.what == "apply30":
+        say("THE 3840x2560 29.97p (30p) 4-MODE STATE IS OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
+        say("  Sensor TO5 (4-mode 0x820/0x2820+0x8c0/0x28c0 NTSC+PAL), output L16, encoder %s%s."
+            % ("TON19 (--no-meta)" if a.no_meta else "L19", " + I19 (XAVC S-I 4K)" if with_si else ""))
     elif a.what == "realrows":
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
@@ -572,7 +605,7 @@ def main():
     if any(k in ("a16", "b16", "a17", "b17") for k in steps):
         say("Open-gate dead/hot-pixel fix (ddxbase_fx3_v1) %s. Put back with ddxbase-putback or a 10-second battery pull."
             % ("applied" if applying else "put back"))
-    if a.what == "apply4224":
+    if a.what in ("apply4224", "apply4224-30"):
         say("THE 4224x2816 STATE. Record a few seconds in XAVC HS 4K at 24p first, stop, and check the clip on a computer; then XAVC S 4K.")
         say("  Expected: a 4224 x 2816 file, the central 4224 x 2816 of the sensor pixel for pixel, at the record setting's bit rate%s;"
             % (" (300 Mbps on the 100M settings)" if a.rate300 else ""))
@@ -587,7 +620,7 @@ def main():
         say("  sharper down the frame (2,816 real rows where the default state has 2,392), with 8 sensor columns and rows left out at each edge.")
         say("  Do NOT play clips back on the camera. Please report: does it record; the clip; the live view; and send camera_private.")
         say("  If this works, apply4224 is the next test.")
-    if applying and a.what == "apply":
+    if applying and a.what in ("apply", "apply30"):
         if a.no_meta:
             say("The files' MP4 headers say 3840x2160 (--no-meta): editors may open them squeezed; a remux to 3840x2560 fixes that.")
         else:

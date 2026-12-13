@@ -187,6 +187,50 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "Apply 3840 x 2560 (24p + 30p / 29.97p, offline-emulated)",
+   "args": [
+    "apply30"
+   ],
+   "text": "Apply 3840x2560 open gate at 24p and 30p (29.97p / 25p PAL), including SteadyShot Active modes (TO5, L16, L19, I19, S16; pass --no-si to omit XAVC S-I 4K or --no-meta for TON19). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Put back 3840 x 2560 (24p + 30p)",
+   "args": [
+    "putback30"
+   ],
+   "text": "Put the 3840x2560 24p+30p state back to stock (I20, S17, L20, L17, TO6; pass --no-si or --no-meta if applied with them)."
+  },
+  {
+   "name": "Apply 4224 x 2816 (24p + 30p / 29.97p, offline-emulated)",
+   "args": [
+    "apply4224-30"
+   ],
+   "text": "Apply 4224x2816 open gate at 24p and 30p (29.97p / 25p PAL), including SteadyShot Active modes (N16, TW5, K16, K19, S16; no XAVC S-I in this state). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Apply 4224 x 2816 at 300 Mbps (24p + 30p, offline-emulated)",
+   "args": [
+    "apply4224-30",
+    "--rate300"
+   ],
+   "text": "Apply 4224x2816 at 24p and 30p (29.97p / 25p PAL) with 300 Mbps on 100M settings (R19). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Put back 4224 x 2816 (24p + 30p)",
+   "args": [
+    "putback4224-30"
+   ],
+   "text": "Put the 4224x2816 24p+30p state back to stock (S17, K20, K17, TW6, N17)."
+  },
+  {
+   "name": "Put back 4224 x 2816 at 300 Mbps (24p + 30p)",
+   "args": [
+    "putback4224-30",
+    "--rate300"
+   ],
+   "text": "Put the 4224x2816 24p+30p 300 Mbps state back to stock (S17, R20, K17, TW6, N17)."
   }
  ],
  "choices": [],
@@ -241,7 +285,10 @@
   }
  ],
  "extra": [
+  "--30p",
+  "--rate30",
   "--no-screen",
+  "--si",
   "--no-si",
   "--no-meta",
   "--nr-off",
