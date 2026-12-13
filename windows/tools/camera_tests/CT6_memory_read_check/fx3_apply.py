@@ -107,10 +107,13 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
+         # One-Button Dual Base ISO Toggle in Movie (dualbaseiso_fx3_v1, FX3 7.02; OFFLINE-EMULATED ONLY -- not yet tested on physical hardware)
+         "dualbaseiso-check": ("q36",), "dualbaseiso": ("q36", "q37"), "dualbaseiso-putback": ("q38",),
          "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
+DUALBASEISO_STATES = ("dualbaseiso-check", "dualbaseiso", "dualbaseiso-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -290,8 +293,8 @@ def check_ready(facts):
 
 def one_session_plan(steps, applying):
     """The read-only check first for an apply (nothing is written unless it says READY), then the steps.
-    Steps that start with their own read-only check (b15) skip the generic check so they can run on top of an applied open-gate state."""
-    return (("check",) if applying and steps[0] != "b15" else ()) + tuple(steps)
+    Steps that start with their own read-only check (b15, q36) skip the generic check so they can run on top of an applied open-gate state."""
+    return (("check",) if applying and steps[0] not in ("b15", "q36") else ()) + tuple(steps)
 
 
 def kit_adapter(plan):
@@ -415,8 +418,8 @@ def main():
     if a.ddxbase and not state:
         raise SystemExit("--ddxbase goes with an open-gate apply or put back (use ddxbase / ddxbase-putback standalone). Nothing was sent.")
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
-    if any_nr and a.what == "ddxbase-check":
-        raise SystemExit("ddxbase-check is read-only; NR flags apply to write forms only. Nothing was sent.")
+    if any_nr and a.what in ("ddxbase-check", "dualbaseiso-check"):
+        raise SystemExit("%s is read-only; NR flags apply to write forms only. Nothing was sent." % a.what)
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
@@ -429,7 +432,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "dualbaseiso")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -505,6 +508,9 @@ def main():
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
     elif a.what in DDX_STATES:
         pass
+    elif a.what in DUALBASEISO_STATES:
+        say("DUAL BASE ISO TOGGLE (dualbaseiso_fx3_v1, FX3 7.02): OFFLINE-EMULATED ONLY -- not yet tested on physical hardware.")
+        say("  In Movie mode (non-Cine-EI), Trash/Delete C4 (0x00090000) or Custom Key Switch Base ISO (0x00200052) toggles ISO 800 <-> 12800 in RAM only (zero NVRAM backup writes).")
     elif applying:
         say("The first kit ran on an FX3 (2026-11-24): open gate recorded and the screen showed 3:2. New since then and not run yet: step L19")
         say("  also makes the MP4 headers say 3840x2560 (use --no-meta for the first kit's encoder step), and since 2026-11-26 the open gate")
@@ -528,6 +534,8 @@ def main():
     shown = input("Firmware version in the camera's menu (7.02 for FX3, 2.02 for FX3A): ").strip()
     if shown not in fx3_run.SUPPORTED_FIRMWARES:
         raise SystemExit("Not 7.02 (FX3) or 2.02 (FX3A). Nothing was sent.")
+    if a.what in DUALBASEISO_STATES and shown != "7.02":
+        raise SystemExit("dualbaseiso_fx3_v1 targets FX3 firmware 7.02 only (not FX3A 2.02). Nothing was sent.")
     fx3_run.set_target_firmware(shown)
     if a.replug and applying:
         chk_build = last_check(fx3_run.BUILD)

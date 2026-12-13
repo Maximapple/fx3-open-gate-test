@@ -187,6 +187,20 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "Apply Dual Base ISO toggle (FX3 7.02, OFFLINE-EMULATED ONLY)",
+   "args": [
+    "dualbaseiso"
+   ],
+   "text": "OFFLINE-EMULATED ONLY -- not yet tested on physical hardware (FX3 7.02 only). In Movie mode (non-Cine-EI), Trash/Delete C4 or Custom Key Switch Base ISO toggles ISO 800 <-> 12800 in volatile RAM (zero NVRAM backup writes)."
+  },
+  {
+   "name": "Put back Dual Base ISO toggle",
+   "args": [
+    "dualbaseiso-putback"
+   ],
+   "text": "Put the Dual Base ISO toggle hooks back to stock (q38)."
   }
  ],
  "choices": [],
