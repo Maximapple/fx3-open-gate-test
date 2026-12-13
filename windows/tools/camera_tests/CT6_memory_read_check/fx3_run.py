@@ -139,9 +139,39 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # Erlla Method 13 popup suppression (contrib/fx3/suppress_popups; 100% volatile RAM-only appFw.so patches; OFFLINE-EMULATED ONLY):
+    "HS36": ("libJit_fx3_HS36.so", "9be7130087fc7f79bfd290efd57e5d4ac3bfce5a463e70ff6cdaeaba8da2e0aa",
+             "check (read-only) hs10bit_fx3_v1: 68 guards and 65 sites (55 seg0 + 10 .data.rel.ro, caution 0x3bd -> 0x407) in appFw.so"),
+    "HS37": ("libJit_fx3_HS37.so", "3eb678fab6f9a31b4ca5c8299adb7ba0e1fcbeba9150efb39254a3b2134bd6b3",
+             "apply hs10bit_fx3_v1 (suppress XAVC HS 4:2:2 10bit caution 0x3bd -> 0x407 in appFw.so; immediate in RAM; OFFLINE-EMULATED ONLY)"),
+    "HS38": ("libJit_fx3_HS38.so", "331646ba1f6b3523de68dbf2a47852866d2852d2a766bdc7fef16f0a33b87152",
+             "put back hs10bit_fx3_v1 (restore 65 sites to stock 0x3bd / branches in appFw.so)"),
+    "NP36": ("libJit_fx3_NP36.so", "09b24093732a796b4430eef208159970211340d25e9d93a73ed9665ed60aa206",
+             "check (read-only) ntscpal_fx3_v1: 5 guards and 2 sites (0x2325170, 0x2325640) in appFw.so"),
+    "NP37": ("libJit_fx3_NP37.so", "27fadc9318e212aa9183c06a06b7e008a603aad8d5f4a721030502dce5493122",
+             "apply ntscpal_fx3_v1 (skip NTSC/PAL cautions 0x300/0x308 in appFw.so; warm standby/resume cycles only; OFFLINE-EMULATED ONLY)"),
+    "NP38": ("libJit_fx3_NP38.so", "b166f2f459fa5d2bb9baa6e793e3aad3b3209e7fcda2a18194c9e160bf8fa4af",
+             "put back ntscpal_fx3_v1 (restore 2 cbz w21 branches in appFw.so)"),
 }
+DESIGN_BUILD = {
+    "HS36": "95954524cab96a477c292b9e8311d57f", "HS37": "95954524cab96a477c292b9e8311d57f", "HS38": "95954524cab96a477c292b9e8311d57f",
+    "NP36": "ec248490ba87331a4802278557770269", "NP37": "ec248490ba87331a4802278557770269", "NP38": "ec248490ba87331a4802278557770269",
+}
+
+
+def step_prefix(step):
+    for pfx in ("HS", "NP"):
+        if step.startswith(pfx):
+            return pfx
+    return step[0]
+
+
+def step_level(step):
+    return int(step[len(step_prefix(step)):])
+
+
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "HS": 3100, "NP": 3200}[step_prefix(k)] + step_level(k) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
@@ -182,10 +212,16 @@ def write_result(data):
     outcome = (("CHECK " + verdict.split("verdict: ", 1)[1].split(":")[0]) if verdict else "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    want_build = DESIGN_BUILD.get(WHICH)
+    if want_build:
+        got = next((ln[6:] for ln in lines if ln.startswith("build ") and len(ln) == 38), None)
+        if got != want_build:
+            problems.append("!! the library reports build %s, not %s: it is not the library this kit pins" % (got or "(none)", want_build))
+            outcome = "NOT DONE (not this kit's library)"
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % step_level(WHICH)),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
-            "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED"),
+            "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED", "CHECK PARTLY APPLIED"),
                    "outcome_line": verdict or pick("DONE: ") or pick("NOTHING TO DO") or pick("NOT DONE: ") or pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE"), "problem_lines": problems}}
 
 
@@ -421,7 +457,16 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX3: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx3/emu_fx3_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
+        lvl = step_level(WHICH)
+        if WHICH in DESIGN_BUILD:
+            design = {"HS": "hs10bit_fx3_v1", "NP": "ntscpal_fx3_v1"}[step_prefix(WHICH)]
+            verb = {36: "check (read-only)", 37: "apply", 38: "put back"}[lvl]
+            head = "readcheck 1 level %s\neuid 0\n== level %s: %s the sites of %s in appFw.so\nbuild %s\n" % (
+                lvl, lvl, verb, design, DESIGN_BUILD[WHICH])
+            tail = ("== level 36 verdict: READY: every guard is as in the file and every site holds the stock bytes (canned)\n" if lvl == 36
+                    else "DONE: every site holds the target bytes (%s) (canned)\n" % ("apply" if lvl == 37 else "put back"))
+            return (head + tail + "== done, bytes written before this line: 0\n").encode(), "canned"
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (lvl, lvl)
         return text.encode(), "canned"
     try:
         import emu_fx3

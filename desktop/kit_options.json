@@ -187,6 +187,55 @@
     "ddxbase-putback"
    ],
    "text": "Put ddxbase_fx3_v1 back to stock (b17 commit word restored first, then a17 cave zeroed)."
+  },
+  {
+   "name": "Suppress popups check",
+   "args": [
+    "--suppress-popups-check"
+   ],
+   "text": "Read-only (HS36 + NP36): check hs10bit_fx3_v1 and ntscpal_fx3_v1 guards/sites in appFw.so. Nothing is written. OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Suppress popups only (both)",
+   "args": [
+    "--suppress-popups-only"
+   ],
+   "text": "Standalone RAM-only HS37 + NP37 (Erlla Method 13): hs10bit (0x3bd -> 0x407) takes effect immediately in RAM; ntsc-pal (0x300/0x308) applies to warm standby/resume cycles only (not cold boot). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Put back popups (both)",
+   "args": [
+    "--suppress-popups-putback"
+   ],
+   "text": "Put back NP38 + HS38 in appFw.so RAM. Cold boot also restores stock."
+  },
+  {
+   "name": "Suppress HS 10-bit popup only",
+   "args": [
+    "--suppress-hs10bit-only"
+   ],
+   "text": "Standalone RAM-only HS37 (hs10bit_fx3_v1, 65 sites: 55 seg0 + 10 .data.rel.ro, 0x3bd -> 0x407): takes effect immediately in RAM. OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Put back HS 10-bit popup",
+   "args": [
+    "--suppress-hs10bit-putback"
+   ],
+   "text": "Put back HS38 (hs10bit_fx3_v1) in appFw.so RAM."
+  },
+  {
+   "name": "Suppress NTSC/PAL popup only",
+   "args": [
+    "--suppress-ntsc-pal-only"
+   ],
+   "text": "Standalone RAM-only NP37 (ntscpal_fx3_v1, 2 sites, 0x300/0x308): applies to warm standby/resume cycles only (not cold boot). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Put back NTSC/PAL popup",
+   "args": [
+    "--suppress-ntsc-pal-putback"
+   ],
+   "text": "Put back NP38 (ntscpal_fx3_v1) in appFw.so RAM."
   }
  ],
  "choices": [],
@@ -238,6 +287,22 @@
    ],
    "default": false,
    "text": "Combine ddxbase_fx3_v1 (b15/a16/b16 apply, b17/a17 put back) with an open-gate apply/put back. Offline-emulated only; NOT yet run on a physical FX3 / FX3A."
+  },
+  {
+   "name": "Suppress XAVC HS 10-bit popup",
+   "args": [
+    "--suppress-hs10bit"
+   ],
+   "default": false,
+   "text": "Append Erlla Method 13 hs10bit_fx3_v1 (HS37, 65 sites: 55 seg0 + 10 .data.rel.ro, caution 0x3bd -> 0x407): takes effect immediately in RAM. On putback, restores first (HS38). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
+  },
+  {
+   "name": "Suppress NTSC/PAL popup",
+   "args": [
+    "--suppress-ntsc-pal"
+   ],
+   "default": false,
+   "text": "Append Erlla Method 13 ntscpal_fx3_v1 (NP37, 2 sites in rep_boot_controller::init, cautions 0x300/0x308): applies to warm standby/resume cycles only (not cold boot). On putback, restores first (NP38). OFFLINE-EMULATED ONLY — not yet tested on physical hardware."
   }
  ],
  "extra": [
@@ -248,7 +313,10 @@
   "--nrv-off",
   "--nrs-off",
   "--lim28-off",
-  "--ddxbase"
+  "--ddxbase",
+  "--suppress-hs10bit",
+  "--suppress-ntsc-pal",
+  "--suppress-popups"
  ],
  "modes": [
   {

@@ -1,0 +1,1346 @@
+{
+ "schema_version": 1,
+ "design": "hs10bit_fx3_v1",
+ "build": "fx3_702",
+ "camera": "ILME-FX3 7.02 / ILME-FX3A 2.02",
+ "title": "Suppress XAVC HS 4:2:2 10bit caution popup (0x3bd -> 0x407, volatile RAM)",
+ "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+ "timing_note": "Takes effect immediately in RAM; cold boot restores stock.",
+ "target_library": "appFw.so",
+ "persistent_writes": false,
+ "caution_ids": {
+  "hs10bit": "0x3bd",
+  "no_caution": "0x407"
+ },
+ "artifact_sha256": {
+  "appFw.so": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f"
+ },
+ "patches": [
+  {
+   "id": "HS10-fmt-branch",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "FileFormatSelect",
+   "file_off": "0x1ccc8d0",
+   "va": "0x1ccc8d0",
+   "old": "e1020054",
+   "new": "17000014",
+   "code": true,
+   "note": "b.ne #0x1ccc92c -> b #0x1ccc92c (skip 0x3bd push on 0xb4)"
+  },
+  {
+   "id": "HS10-rec-branch",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "RecSettingSelect",
+   "file_off": "0x1cdb934",
+   "va": "0x1cdb934",
+   "old": "81040054",
+   "new": "24000014",
+   "code": true,
+   "note": "b.ne #0x1cdb9c4 -> b #0x1cdb9c4 (skip 0x3bd push on 0xb4)"
+  },
+  {
+   "id": "HS10-get-1",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_1",
+   "file_off": "0x1e55f78",
+   "va": "0x1e55f78",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-2",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_2",
+   "file_off": "0x1e55ff4",
+   "va": "0x1e55ff4",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-3",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_3",
+   "file_off": "0x1e5607c",
+   "va": "0x1e5607c",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-4",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_4",
+   "file_off": "0x1e560cc",
+   "va": "0x1e560cc",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-5",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_5",
+   "file_off": "0x1e56108",
+   "va": "0x1e56108",
+   "old": "a1778052",
+   "new": "e1808052",
+   "code": true,
+   "note": "mov w1, #0x3bd -> mov w1, #0x407"
+  },
+  {
+   "id": "HS10-get-6",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_6",
+   "file_off": "0x1e56160",
+   "va": "0x1e56160",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-7",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_7",
+   "file_off": "0x1e561b0",
+   "va": "0x1e561b0",
+   "old": "a0778052",
+   "new": "e0808052",
+   "code": true,
+   "note": "mov w0, #0x3bd -> mov w0, #0x407"
+  },
+  {
+   "id": "HS10-get-8",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "caution_getter_8",
+   "file_off": "0x1e561ec",
+   "va": "0x1e561ec",
+   "old": "a1778052",
+   "new": "e1808052",
+   "code": true,
+   "note": "mov w1, #0x3bd -> mov w1, #0x407"
+  },
+  {
+   "id": "HS10-ctor-1",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_1",
+   "file_off": "0x2054d88",
+   "va": "0x2054d88",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-2",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_2",
+   "file_off": "0x2054dac",
+   "va": "0x2054dac",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-3",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_3",
+   "file_off": "0x2054dcc",
+   "va": "0x2054dcc",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-4",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_4",
+   "file_off": "0x2054dec",
+   "va": "0x2054dec",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-5",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_5",
+   "file_off": "0x2054e0c",
+   "va": "0x2054e0c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-6",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_6",
+   "file_off": "0x2054e2c",
+   "va": "0x2054e2c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-7",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_7",
+   "file_off": "0x2054e4c",
+   "va": "0x2054e4c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-8",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_8",
+   "file_off": "0x2054e6c",
+   "va": "0x2054e6c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-9",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_9",
+   "file_off": "0x2054e8c",
+   "va": "0x2054e8c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-10",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_10",
+   "file_off": "0x2054eac",
+   "va": "0x2054eac",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-11",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_11",
+   "file_off": "0x2054ecc",
+   "va": "0x2054ecc",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-12",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_12",
+   "file_off": "0x2054eec",
+   "va": "0x2054eec",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-13",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_13",
+   "file_off": "0x2054f08",
+   "va": "0x2054f08",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-14",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_14",
+   "file_off": "0x2054f28",
+   "va": "0x2054f28",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-15",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_15",
+   "file_off": "0x2054f48",
+   "va": "0x2054f48",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-16",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_16",
+   "file_off": "0x2054f68",
+   "va": "0x2054f68",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-17",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_17",
+   "file_off": "0x2054f88",
+   "va": "0x2054f88",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-18",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_18",
+   "file_off": "0x2054fac",
+   "va": "0x2054fac",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-19",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_19",
+   "file_off": "0x2054fcc",
+   "va": "0x2054fcc",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-20",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_20",
+   "file_off": "0x2054fec",
+   "va": "0x2054fec",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-21",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_21",
+   "file_off": "0x205500c",
+   "va": "0x205500c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-22",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_22",
+   "file_off": "0x205502c",
+   "va": "0x205502c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-23",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_23",
+   "file_off": "0x205504c",
+   "va": "0x205504c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-24",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_24",
+   "file_off": "0x205506c",
+   "va": "0x205506c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-25",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_25",
+   "file_off": "0x205508c",
+   "va": "0x205508c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-26",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_26",
+   "file_off": "0x20550ac",
+   "va": "0x20550ac",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-27",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_27",
+   "file_off": "0x20550cc",
+   "va": "0x20550cc",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-28",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_28",
+   "file_off": "0x20550ec",
+   "va": "0x20550ec",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-29",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_29",
+   "file_off": "0x205510c",
+   "va": "0x205510c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-30",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_30",
+   "file_off": "0x2055128",
+   "va": "0x2055128",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-31",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_31",
+   "file_off": "0x2055144",
+   "va": "0x2055144",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-32",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_32",
+   "file_off": "0x2055160",
+   "va": "0x2055160",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-33",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_33",
+   "file_off": "0x205517c",
+   "va": "0x205517c",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-34",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_34",
+   "file_off": "0x2055198",
+   "va": "0x2055198",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-35",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_35",
+   "file_off": "0x20551b8",
+   "va": "0x20551b8",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-36",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_36",
+   "file_off": "0x20551d8",
+   "va": "0x20551d8",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-37",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_37",
+   "file_off": "0x20551f8",
+   "va": "0x20551f8",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-38",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_38",
+   "file_off": "0x2055218",
+   "va": "0x2055218",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-39",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_39",
+   "file_off": "0x2055238",
+   "va": "0x2055238",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-40",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_40",
+   "file_off": "0x2055258",
+   "va": "0x2055258",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-41",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_41",
+   "file_off": "0x2055278",
+   "va": "0x2055278",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-42",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_42",
+   "file_off": "0x2055298",
+   "va": "0x2055298",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-43",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_43",
+   "file_off": "0x20552b8",
+   "va": "0x20552b8",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-44",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_44",
+   "file_off": "0x20552d8",
+   "va": "0x20552d8",
+   "old": "a3778052",
+   "new": "e3808052",
+   "code": true,
+   "note": "mov w3, #0x3bd -> mov w3, #0x407"
+  },
+  {
+   "id": "HS10-ctor-45",
+   "binary": "appFw.so",
+   "kind": "code",
+   "function": "option_row_ctor_45",
+   "file_off": "0x20554e0",
+   "va": "0x20554e0",
+   "old": "a5778052",
+   "new": "e5808052",
+   "code": true,
+   "note": "mov w5, #0x3bd -> mov w5, #0x407"
+  },
+  {
+   "id": "HS10-opt-1",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43d9b54",
+   "va": "0x43e9b54",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-2",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43d9c84",
+   "va": "0x43e9c84",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-3",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43dec5c",
+   "va": "0x43eec5c",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-4",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43ded8c",
+   "va": "0x43eed8c",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-5",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43e347c",
+   "va": "0x43f347c",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-6",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43e35ac",
+   "va": "0x43f35ac",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-7",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43e8824",
+   "va": "0x43f8824",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-8",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43e89ec",
+   "va": "0x43f89ec",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-9",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43e8b1c",
+   "va": "0x43f8b1c",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  },
+  {
+   "id": "HS10-opt-10",
+   "binary": "appFw.so",
+   "kind": "data.rel.ro",
+   "function": "option_row_table",
+   "file_off": "0x43ec5ac",
+   "va": "0x43fc5ac",
+   "old": "bd030000",
+   "new": "07040000",
+   "code": false,
+   "note": "option-row caution_id 0x3bd -> 0x407 (.data.rel.ro)"
+  }
+ ],
+ "guards": [
+  {
+   "binary": "appFw.so",
+   "file_off": "0x0",
+   "va": "0x0",
+   "len": 16,
+   "expected": "7f454c46020101030000000000000000",
+   "note": "ELF64 header magic"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1ccc8c0",
+   "va": "0x1ccc8c0",
+   "len": 16,
+   "expected": "64ff2b94e00313aad76b2a94ffd20271",
+   "note": "File Format 0xb4 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1ccc8d4",
+   "va": "0x1ccc8d4",
+   "len": 16,
+   "expected": "a0778052e30313aaa2130191a1030191",
+   "note": "File Format 0xb4 post-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1cdb924",
+   "va": "0x1cdb924",
+   "len": 16,
+   "expected": "4bc32b94e00313aabe2f2a94dfd20271",
+   "note": "Rec Setting 0xb4 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1cdb938",
+   "va": "0x1cdb938",
+   "len": 16,
+   "expected": "a07780529642409195424091b8030191",
+   "note": "Rec Setting 0xb4 post-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e55f68",
+   "va": "0x1e55f68",
+   "len": 16,
+   "expected": "e00313aad22e31949f120071a14e8052",
+   "note": "caution getter 1 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e55fe4",
+   "va": "0x1e55fe4",
+   "len": 16,
+   "expected": "e00313aab02f3194347d2b94ddffff17",
+   "note": "caution getter 2 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e5606c",
+   "va": "0x1e5606c",
+   "len": 16,
+   "expected": "800000547f420071e080805241000054",
+   "note": "caution getter 3 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e560bc",
+   "va": "0x1e560bc",
+   "len": 16,
+   "expected": "800000547f5e0071e080805241000054",
+   "note": "caution getter 4 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e560f8",
+   "va": "0x1e560f8",
+   "len": 16,
+   "expected": "140040b9e00313aa6d2e31949f120071",
+   "note": "caution getter 5 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e56150",
+   "va": "0x1e56150",
+   "len": 16,
+   "expected": "800000547f420071e080805241000054",
+   "note": "caution getter 6 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e561a0",
+   "va": "0x1e561a0",
+   "len": 16,
+   "expected": "800000547f5e0071e080805241000054",
+   "note": "caution getter 7 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x1e561dc",
+   "va": "0x1e561dc",
+   "len": 16,
+   "expected": "140040b9e00313aa342e31949f120071",
+   "note": "caution getter 8 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054d78",
+   "va": "0x2054d78",
+   "len": 16,
+   "expected": "42c03291e40314aa62b200f9e20316aa",
+   "note": "option_row_ctor_1 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054d9c",
+   "va": "0x2054d9c",
+   "len": 16,
+   "expected": "e40314aae20316aae00312aae10317aa",
+   "note": "option_row_ctor_2 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054dbc",
+   "va": "0x2054dbc",
+   "len": 16,
+   "expected": "e40314aae20316aae0030faae10317aa",
+   "note": "option_row_ctor_3 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054ddc",
+   "va": "0x2054ddc",
+   "len": 16,
+   "expected": "e40314aae20316aae0030eaae10317aa",
+   "note": "option_row_ctor_4 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054dfc",
+   "va": "0x2054dfc",
+   "len": 16,
+   "expected": "e40314aae20316aae0030daae10317aa",
+   "note": "option_row_ctor_5 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054e1c",
+   "va": "0x2054e1c",
+   "len": 16,
+   "expected": "e40314aae20316aae0030caae10317aa",
+   "note": "option_row_ctor_6 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054e3c",
+   "va": "0x2054e3c",
+   "len": 16,
+   "expected": "e40314aae20316aae0030baae10317aa",
+   "note": "option_row_ctor_7 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054e5c",
+   "va": "0x2054e5c",
+   "len": 16,
+   "expected": "e40314aae20316aae0030aaae10317aa",
+   "note": "option_row_ctor_8 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054e7c",
+   "va": "0x2054e7c",
+   "len": 16,
+   "expected": "e40314aae20316aae00309aae10317aa",
+   "note": "option_row_ctor_9 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054e9c",
+   "va": "0x2054e9c",
+   "len": 16,
+   "expected": "e40314aae20316aae00308aae10317aa",
+   "note": "option_row_ctor_10 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054ebc",
+   "va": "0x2054ebc",
+   "len": 16,
+   "expected": "e40314aae20316aae00307aae10317aa",
+   "note": "option_row_ctor_11 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054edc",
+   "va": "0x2054edc",
+   "len": 16,
+   "expected": "e40314aae20316aae00306aae10317aa",
+   "note": "option_row_ctor_12 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054ef8",
+   "va": "0x2054ef8",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aae0031caa",
+   "note": "option_row_ctor_13 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054f18",
+   "va": "0x2054f18",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aae0031baa",
+   "note": "option_row_ctor_14 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054f38",
+   "va": "0x2054f38",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aae0031aaa",
+   "note": "option_row_ctor_15 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054f58",
+   "va": "0x2054f58",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aae00319aa",
+   "note": "option_row_ctor_16 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054f78",
+   "va": "0x2054f78",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aae00318aa",
+   "note": "option_row_ctor_17 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054f9c",
+   "va": "0x2054f9c",
+   "len": 16,
+   "expected": "6002078be40314aae20316aae10317aa",
+   "note": "option_row_ctor_18 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054fbc",
+   "va": "0x2054fbc",
+   "len": 16,
+   "expected": "6002088be40314aae20316aae10317aa",
+   "note": "option_row_ctor_19 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054fdc",
+   "va": "0x2054fdc",
+   "len": 16,
+   "expected": "6002098be40314aae20316aae10317aa",
+   "note": "option_row_ctor_20 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2054ffc",
+   "va": "0x2054ffc",
+   "len": 16,
+   "expected": "60020a8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_21 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205501c",
+   "va": "0x205501c",
+   "len": 16,
+   "expected": "60020b8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_22 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205503c",
+   "va": "0x205503c",
+   "len": 16,
+   "expected": "60020c8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_23 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205505c",
+   "va": "0x205505c",
+   "len": 16,
+   "expected": "60020d8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_24 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205507c",
+   "va": "0x205507c",
+   "len": 16,
+   "expected": "60020e8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_25 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205509c",
+   "va": "0x205509c",
+   "len": 16,
+   "expected": "60020f8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_26 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20550bc",
+   "va": "0x20550bc",
+   "len": 16,
+   "expected": "6002108be40314aae20316aae10317aa",
+   "note": "option_row_ctor_27 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20550dc",
+   "va": "0x20550dc",
+   "len": 16,
+   "expected": "6002118be40314aae20316aae10317aa",
+   "note": "option_row_ctor_28 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20550fc",
+   "va": "0x20550fc",
+   "len": 16,
+   "expected": "6002128be40314aae20316aae10317aa",
+   "note": "option_row_ctor_29 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055118",
+   "va": "0x2055118",
+   "len": 16,
+   "expected": "e50315aae40314aae20316aae10317aa",
+   "note": "option_row_ctor_30 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055134",
+   "va": "0x2055134",
+   "len": 16,
+   "expected": "e50315aae40314aae20316aae10317aa",
+   "note": "option_row_ctor_31 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055150",
+   "va": "0x2055150",
+   "len": 16,
+   "expected": "e50315aae40314aae20316aae10317aa",
+   "note": "option_row_ctor_32 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x205516c",
+   "va": "0x205516c",
+   "len": 16,
+   "expected": "e50315aae40314aae20316aae10317aa",
+   "note": "option_row_ctor_33 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055188",
+   "va": "0x2055188",
+   "len": 16,
+   "expected": "e50315aae40314aae20316aae10317aa",
+   "note": "option_row_ctor_34 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20551a8",
+   "va": "0x20551a8",
+   "len": 16,
+   "expected": "60021e8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_35 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20551c8",
+   "va": "0x20551c8",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aa6002008b",
+   "note": "option_row_ctor_36 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20551e8",
+   "va": "0x20551e8",
+   "len": 16,
+   "expected": "6002068be40314aae20316aae10317aa",
+   "note": "option_row_ctor_37 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055208",
+   "va": "0x2055208",
+   "len": 16,
+   "expected": "6002078be40314aae20316aae10317aa",
+   "note": "option_row_ctor_38 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055228",
+   "va": "0x2055228",
+   "len": 16,
+   "expected": "6002088be40314aae20316aae10317aa",
+   "note": "option_row_ctor_39 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055248",
+   "va": "0x2055248",
+   "len": 16,
+   "expected": "6002098be40314aae20316aae10317aa",
+   "note": "option_row_ctor_40 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055268",
+   "va": "0x2055268",
+   "len": 16,
+   "expected": "60020a8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_41 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x2055288",
+   "va": "0x2055288",
+   "len": 16,
+   "expected": "60020b8be40314aae20316aae10317aa",
+   "note": "option_row_ctor_42 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20552a8",
+   "va": "0x20552a8",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aa00603191",
+   "note": "option_row_ctor_43 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20552c8",
+   "va": "0x20552c8",
+   "len": 16,
+   "expected": "e40314aae20316aae10317aa00c03291",
+   "note": "option_row_ctor_44 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x20554d0",
+   "va": "0x20554d0",
+   "len": 16,
+   "expected": "fd030091f30b00f9f30300aa600000b4",
+   "note": "option_row_ctor_45 pre-guard"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43d9b44",
+   "va": "0x43e9b44",
+   "len": 16,
+   "expected": "76691c02ffffffff256f1c02ffffffff",
+   "note": "HS10-opt-1 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43d9c74",
+   "va": "0x43e9c74",
+   "len": 16,
+   "expected": "fc6f1c02ffffffff0d7b1c02ffffffff",
+   "note": "HS10-opt-2 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43dec4c",
+   "va": "0x43eec4c",
+   "len": 16,
+   "expected": "76691c02ffffffff256f1c02ffffffff",
+   "note": "HS10-opt-3 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43ded7c",
+   "va": "0x43eed7c",
+   "len": 16,
+   "expected": "fc6f1c02ffffffff0d7b1c02ffffffff",
+   "note": "HS10-opt-4 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43e346c",
+   "va": "0x43f346c",
+   "len": 16,
+   "expected": "a16e1c02fffffffff97a1c02ffffffff",
+   "note": "HS10-opt-5 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43e359c",
+   "va": "0x43f359c",
+   "len": 16,
+   "expected": "76691c02ffffffff256f1c02ffffffff",
+   "note": "HS10-opt-6 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43e8814",
+   "va": "0x43f8814",
+   "len": 16,
+   "expected": "796a1c02ffffffff7f701c02ffffffff",
+   "note": "HS10-opt-7 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43e89dc",
+   "va": "0x43f89dc",
+   "len": 16,
+   "expected": "a16e1c02fffffffff97a1c02ffffffff",
+   "note": "HS10-opt-8 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43e8b0c",
+   "va": "0x43f8b0c",
+   "len": 16,
+   "expected": "76691c02ffffffff256f1c02ffffffff",
+   "note": "HS10-opt-9 pre-guard (.data.rel.ro)"
+  },
+  {
+   "binary": "appFw.so",
+   "file_off": "0x43ec59c",
+   "va": "0x43fc59c",
+   "len": 16,
+   "expected": "796a1c02ffffffff7f701c02ffffffff",
+   "note": "HS10-opt-10 pre-guard (.data.rel.ro)"
+  }
+ ]
+}
