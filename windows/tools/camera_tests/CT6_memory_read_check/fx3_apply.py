@@ -18,6 +18,8 @@ the camera, the whole plan runs on the simulated camera. NOT RUN ON AN FX3 YET (
                  check_readonly must say READY first)
   --movie-check  after apply or screen: the closing read-only session in Movie (a second connection; see below). Off by default.
   --dry-run / --selftest also run the whole plan as ONE simulated session (not with --replug).
+  --firmware VERSION     the firmware version the camera shows (7.02 for FX3, 2.02 for FX3A), so the script does not ask
+  -y, --yes              confirmed already: do not ask to type YES before sending (every other check still runs)
 
 The FX3 counterpart of s3_apply.py: the A7S III's default state (the owner, 2026-11-23), which records a true 3840x2560 file of
 the whole sensor area on an A7S III and shows it at 3:2 on the rear screen. The FX3 7.02 coprocessor software is the A7S III 5.01
@@ -378,6 +380,27 @@ def one_session_apply(what, plan, shown, applying, new_state):
     raise SystemExit(1)
 
 
+def confirmed(yes):
+    """YES before anything is sent: typed, or -y / --yes on the command line. Every other check still runs."""
+    if yes:
+        say("Confirmed on the command line (-y): writing to the camera's memory.")
+        return True
+    return input("Type YES to write to the camera's memory: ").strip() == "YES"
+
+
+def firmware_shown(given):
+    """The firmware version the camera shows: from --firmware VERSION if given, else asked. Must be supported."""
+    if given is None:
+        shown = input("Firmware version in the camera's menu (7.02 for FX3, 2.02 for FX3A): ")
+    else:
+        say("Firmware version in the camera's menu (--firmware): %s" % given.strip())
+        shown = given
+    shown = shown.strip()
+    if shown not in fx3_run.SUPPORTED_FIRMWARES:
+        raise SystemExit("Not 7.02 (FX3) or 2.02 (FX3A). Nothing was sent.")
+    return shown
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=sorted(STEPS))
@@ -389,6 +412,8 @@ def main():
                                                           "(and the newest saved check_readonly must say READY first)")
     ap.add_argument("--movie-check", action="store_true", help="with apply or screen: end with the read-only session in movie mode (a second connection)")
     ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
+    ap.add_argument("-y", "--yes", action="store_true", help="confirmed already: do not ask to type YES before sending (every other check still runs)")
+    ap.add_argument("--firmware", metavar="VERSION", help="the firmware version the camera shows (7.02 for FX3, 2.02 for FX3A), so the script does not ask; nothing is sent for any other version")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the first kit's encoder step (N19), whose MP4 headers keep saying 3840x2160")
     ap.add_argument("--only-24p", action="store_true", help="with apply: the earlier sensor step (O5: 24p only, NTSC only; the one that ran on FX3s) for L5")
     ap.add_argument("--rate300", action="store_true", help="with apply4224 or putback4224: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
@@ -525,16 +550,14 @@ def main():
         say(" applied, the first step that meets it stops and writes nothing: put that state back, or pull the battery for 10 seconds, first.)")
     else:
         say("Before you go on: a charged battery, and %s." % STILL)
-    shown = input("Firmware version in the camera's menu (7.02 for FX3, 2.02 for FX3A): ").strip()
-    if shown not in fx3_run.SUPPORTED_FIRMWARES:
-        raise SystemExit("Not 7.02 (FX3) or 2.02 (FX3A). Nothing was sent.")
+    shown = firmware_shown(a.firmware)
     fx3_run.set_target_firmware(shown)
     if a.replug and applying:
         chk_build = last_check(fx3_run.BUILD)
         if chk_build is None or not chk_build[1]:
             raise SystemExit("The newest saved read-only check of this kit (%s) does not match %s (%s). Run check_readonly first and get VERDICT READY. Nothing was sent."
                              % (chk_build[0] if chk_build else "none", fx3_run.MODEL, shown))
-    if input("Type YES to write to the camera's memory: ").strip() != "YES":
+    if not confirmed(a.yes):
         raise SystemExit("Not confirmed. Nothing was sent.")
     if not a.replug:
         one_session_apply(a.what, plan, shown, applying, new_state)
