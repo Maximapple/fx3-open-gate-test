@@ -107,10 +107,20 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
-         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
+         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17"),
+         # ARRI LogC4 + AWG4 and RED Log3G10 + RWG curves (contrib/fx3/arri_red_curves, ported from fx2#34; OFFLINE-EMULATED ONLY)
+         "logc4": ("LC16",), "logc4-putback": ("LC17",),
+         "awg4": ("AW16",), "awg4-putback": ("AW17",),
+         "arri-look": ("LC16", "AW16"), "arri-look-putback": ("AW17", "LC17"),
+         "log3g10": ("LG16",), "log3g10-putback": ("LG17",),
+         "rwg": ("RW16",), "rwg-putback": ("RW17",),
+         "red-look": ("LG16", "RW16"), "red-look-putback": ("RW17", "LG17")}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
+CURVE_APPLY_STATES = ("logc4", "awg4", "arri-look", "log3g10", "rwg", "red-look")
+CURVE_PUTBACK_STATES = ("logc4-putback", "awg4-putback", "arri-look-putback", "log3g10-putback", "rwg-putback", "red-look-putback")
+CURVE_STATES = CURVE_APPLY_STATES + CURVE_PUTBACK_STATES
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -429,7 +439,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase") or a.what in CURVE_APPLY_STATES
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -456,6 +466,10 @@ def main():
         say("  then one read-only session (dump) in Movie: it corrected the glitchy live view after the apply on the A7S III. Nothing is written in it.")
     elif a.movie_check:
         say("  (--movie-check goes with apply or screen: there is no closing session after %s)" % a.what)
+    if a.what in CURVE_STATES:
+        say("ARRI / RED Picture Profile curves (OFFLINE-EMULATED ONLY — not yet tested on physical hardware; ported from FX2 #34):")
+        say("  Set Picture Profile to Gamma S-Log3 and Color Mode S-Gamut3.Cine to use them. ARRI LogC4/AWG4 and RED Log3G10/RWG are mutually exclusive;")
+        say("  put back one look before applying the other. Table A (AW16/RW16) sits in backup block 0x02a4000d (0x11df54c) in coprocessor RAM; run putback before power-off if flushed.")
     if a.dry_run or a.selftest:
         mode = "--selftest" if a.selftest else "--dry-run"
         for k in (plan if not a.replug else steps):
@@ -503,7 +517,7 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
-    elif a.what in DDX_STATES:
+    elif a.what in DDX_STATES or a.what in CURVE_STATES:
         pass
     elif applying:
         say("The first kit ran on an FX3 (2026-11-24): open gate recorded and the screen showed 3:2. New since then and not run yet: step L19")

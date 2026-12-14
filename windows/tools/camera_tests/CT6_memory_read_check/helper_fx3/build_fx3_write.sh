@@ -91,6 +91,19 @@ for L in 16 17; do
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx3_cave_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_a$L.so"
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_ddxbase_fx3_commit_v1.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_b$L.so"
 done
+# ARRI LogC4 + AWG4 and RED Log3G10 + RWG curves (contrib/fx3/arri_red_curves, ported from fx2-open-gate-test#34; OFFLINE-EMULATED ONLY).
+for P in "LC logc4" "LG log3g10"; do
+  set -- $P
+  for L in 16 17; do
+    "${CC[@]}" -DLEVEL=$L -DLINE_BATCH "-DWORDS_H=\"expected_words_$2_fx3_v1.h\"" readcheck.c "$SEN" -o "$H/libJit_fx3_$1$L.so"
+  done
+done
+for P in "AW awg4" "RW rwg"; do
+  set -- $P
+  for L in 16 17; do
+    "${CC[@]}" -DLEVEL=$L "-DWORDS_H=\"expected_words_$2_fx3_v1.h\"" readcheck.c "$SEN" -o "$H/libJit_fx3_$1$L.so"
+  done
+done
 cd "$H"
 hash_file() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -99,5 +112,5 @@ if [ "${1:-}" = "--only-ddxbase" ]; then
   for N in b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 else
   for L in 5 6 16 17 19 20; do echo "$(hash_file libJit_fx3_L$L.so) $(wc -c < libJit_fx3_L$L.so | tr -d ' ') level $L"; done
-  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
+  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 LC16 LC17 AW16 AW17 LG16 LG17 RW16 RW17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 fi

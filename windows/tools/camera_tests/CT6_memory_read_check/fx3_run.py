@@ -139,9 +139,23 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # ARRI LogC4 + AWG4 and RED Log3G10 + RWG curves (contrib/fx3/arri_red_curves, ported from fx2-open-gate-test#34; OFFLINE-EMULATED ONLY — not yet tested on physical hardware).
+    "LC16": ("libJit_fx3_LC16.so", "ff7bbcccb37a7fc55c23fc72ddb671b8ae468c97f15a743420a211eaa8fb2589", "apply logc4_fx3_v1 (ARRI LogC4 in place of S-Log3: 7 gamma records, 903 words in coprocessor RAM, line-batched; LG16 must not be on; OFFLINE-EMULATED ONLY)"),
+    "LC17": ("libJit_fx3_LC17.so", "9646a32f7ec1324e9a48a94e9238db3693f73b31cb8a76f866a266a17bbf3bb5", "put back logc4_fx3_v1 (restore S-Log3 gamma records)"),
+    "AW16": ("libJit_fx3_AW16.so", "e1465ef6bde77fcdf67a2f27166a4b8b8482712e093d314c0247ecee45f08fe0", "apply awg4_fx3_v1 (ARRI Wide Gamut 4 in place of S-Gamut3.Cine: Table A in backup block 0x02a4000d, 39 words at 0x11df54c; RW16 must not be on; run AW17 before power-off if flushed; OFFLINE-EMULATED ONLY)"),
+    "AW17": ("libJit_fx3_AW17.so", "b1518d6e54dee55fcd1a9e41ae346d0d58f87d8c8558cd2f755098ba76f151e7", "put back awg4_fx3_v1 (restore S-Gamut3.Cine matrices)"),
+    "LG16": ("libJit_fx3_LG16.so", "72c04fcc4952616f888bacd02b3ecc7888807b0c448c181704a0f065ac667ce1", "apply log3g10_fx3_v1 (RED Log3G10 in place of S-Log3: 7 gamma records, 903 words in coprocessor RAM, line-batched; LC16 must not be on; OFFLINE-EMULATED ONLY)"),
+    "LG17": ("libJit_fx3_LG17.so", "980e0777282f3ebb5eda41b3a6d20b8af76c80723df3cfa682fb184be4de8363", "put back log3g10_fx3_v1 (restore S-Log3 gamma records)"),
+    "RW16": ("libJit_fx3_RW16.so", "98fad9130d59ae198a93be206156ed6882149e8b208123deed462d8160b7eba4", "apply rwg_fx3_v1 (REDWideGamutRGB in place of S-Gamut3.Cine: Table A in backup block 0x02a4000d, 39 words at 0x11df54c; AW16 must not be on; run RW17 before power-off if flushed; OFFLINE-EMULATED ONLY)"),
+    "RW17": ("libJit_fx3_RW17.so", "c30402c2d965f6167140c3d498239cabc888df53b23c34124b2e8c10348c9198", "put back rwg_fx3_v1 (restore S-Gamut3.Cine matrices)"),
 }
+def _step_parts(step):
+    i = 0
+    while i < len(step) and step[i].isalpha():
+        i += 1
+    return step[:i], step[i:]
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "LC": 3100, "AW": 3200, "LG": 3300, "RW": 3400}[_step_parts(k)[0]] + int(_step_parts(k)[1]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
@@ -182,7 +196,7 @@ def write_result(data):
     outcome = (("CHECK " + verdict.split("verdict: ", 1)[1].split(":")[0]) if verdict else "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % _step_parts(WHICH)[1]),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED"),
@@ -421,7 +435,8 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX3: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx3/emu_fx3_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
+        lvl = _step_parts(WHICH)[1]
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (lvl, lvl)
         return text.encode(), "canned"
     try:
         import emu_fx3
