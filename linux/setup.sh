@@ -24,6 +24,11 @@ if ! .venv/bin/python -c 'import ctypes.util, sys; sys.exit(not ctypes.util.find
   echo "linux/setup.sh on its own and read what nix-shell said."
   close 1
 fi
+if ! .venv/bin/python -c 'import tkinter' 2>/dev/null; then
+  echo
+  echo "Note: this Python has no tkinter, so the desktop window (open_gate_window.sh) cannot start. The .sh launchers work without it."
+  echo "For the window, install your distribution's tkinter package (Debian/Ubuntu: python3-tk, Fedora: python3-tkinter, Arch: tk)."
+fi
 echo
 echo "Done. No driver is needed on Linux: the launchers ask for your password instead, see README.md."
 close 0

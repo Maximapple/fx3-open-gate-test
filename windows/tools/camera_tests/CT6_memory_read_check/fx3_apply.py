@@ -7,7 +7,7 @@
   python fx3_apply.py apply4224   [--no-screen] [--no-meta | --rate300] [--dry-run]     the 4224x2816 state (NOT RUN ON A CAMERA YET)
   python fx3_apply.py putback4224 [--no-screen] [--rate300] [--dry-run]
   python fx3_apply.py realrows | realrows-putback [--no-screen] [--no-si] [--no-meta] [--dry-run]   its sensor step alone, into the 3840x2560 file
-  every one also takes --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
+  every one also takes --firmware VERSION, -y / --yes, --selftest (each step's self-test, nothing sent), --replug and --movie-check (below)
 
 ONE USB SESSION (2026-11-29): every step of a run goes to the camera in ONE service session (one_session.py): one wait for the camera as a
 USB drive, no unplugging between steps. An apply (and screen, playback) starts that session with the kit's READ-ONLY check (check_readonly's
@@ -392,6 +392,9 @@ def main():
     ap.add_argument("--no-meta", action="store_true", help="with apply: the first kit's encoder step (N19), whose MP4 headers keep saying 3840x2160")
     ap.add_argument("--only-24p", action="store_true", help="with apply: the earlier sensor step (O5: 24p only, NTSC only; the one that ran on FX3s) for L5")
     ap.add_argument("--rate300", action="store_true", help="with apply4224 or putback4224: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
+    ap.add_argument("-y", "--yes", action="store_true", help="confirmed already: do not ask to type YES before sending (every other check still runs)")
+    ap.add_argument("--firmware", metavar="VERSION", help="the firmware version the camera shows (7.02 for FX3, 2.02 for FX3A), "
+                                                         "so the script does not ask; anything else stops with nothing sent")
     ap.add_argument("--nr-off", action="store_true", help="disable temporal 3DNR (V16/V17) and spatial NR (Y16/Y17) in video")
     ap.add_argument("--nrv-off", action="store_true", help="disable temporal 3DNR (V16/V17) in video")
     ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrs (Y16/Y17, or Z16/Z17 with --lim28-off) in video")
@@ -525,7 +528,10 @@ def main():
         say(" applied, the first step that meets it stops and writes nothing: put that state back, or pull the battery for 10 seconds, first.)")
     else:
         say("Before you go on: a charged battery, and %s." % STILL)
-    shown = input("Firmware version in the camera's menu (7.02 for FX3, 2.02 for FX3A): ").strip()
+    shown = a.firmware if a.firmware is not None else input("Firmware version in the camera's menu (7.02 for FX3, 2.02 for FX3A): ")
+    if a.firmware is not None:
+        say("Firmware version the camera shows (--firmware): %s" % shown.strip())
+    shown = shown.strip()
     if shown not in fx3_run.SUPPORTED_FIRMWARES:
         raise SystemExit("Not 7.02 (FX3) or 2.02 (FX3A). Nothing was sent.")
     fx3_run.set_target_firmware(shown)
@@ -534,7 +540,9 @@ def main():
         if chk_build is None or not chk_build[1]:
             raise SystemExit("The newest saved read-only check of this kit (%s) does not match %s (%s). Run check_readonly first and get VERDICT READY. Nothing was sent."
                              % (chk_build[0] if chk_build else "none", fx3_run.MODEL, shown))
-    if input("Type YES to write to the camera's memory: ").strip() != "YES":
+    if a.yes:
+        say("Confirmed on the command line (-y): writing to the camera's memory.")
+    elif input("Type YES to write to the camera's memory: ").strip() != "YES":
         raise SystemExit("Not confirmed. Nothing was sent.")
     if not a.replug:
         one_session_apply(a.what, plan, shown, applying, new_state)

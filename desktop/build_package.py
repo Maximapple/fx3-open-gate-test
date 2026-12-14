@@ -7,7 +7,7 @@
     Linux:    linux/.venv/bin/python -m pip install -r desktop/requirements-build.txt
               linux/.venv/bin/python desktop/build_package.py                  -> desktop/dist/<kit> Open Gate/<kit> Open Gate
 
-The app is the window plus Python, tkinter, pyusb and pycryptodomex (macOS: libusb-package too). It stays in this kit's folder: it reads
+The app is the window plus Python, tkinter, pyusb and pycryptodomex (macOS: libusb-package and keyring too). It stays in this kit's folder: it reads
 desktop/kit_options.json and runs the kit's own scripts from windows/tools, as the window run from source does. The kit's scripts are
 read at run time, so PyInstaller cannot see what they import: this script lists every module they import that this Python has as a
 hidden import. Nothing is downloaded by the app; PyInstaller itself comes from requirements-build.txt.
@@ -66,6 +66,8 @@ def main():
             "--collect-submodules", "usb", "--collect-submodules", "Cryptodome", "--hidden-import", "run_child", "--paths", str(DESK)]
     if importlib.util.find_spec("libusb_package") is not None:
         args += ["--collect-all", "libusb_package"]
+    if importlib.util.find_spec("keyring") is not None:                    # macOS: the window's "remember password" Keychain box
+        args += ["--collect-all", "keyring"]
     for m in hidden_imports():
         args += ["--hidden-import", m]
     print("PyInstaller with %d hidden imports from the kit's code" % sum(1 for a in args if a == "--hidden-import"))
