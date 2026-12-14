@@ -1,0 +1,522 @@
+{
+ "build": "fx3boot_v1",
+ "readcheck_c_sha256_of_generated_source": "c30e21154be4854f36e0a6edd8ef4d763fe46824435b945e930618789bc1e76e",
+ "stage_order": [
+  "W1",
+  "W2",
+  "W3",
+  "W4",
+  "W5",
+  "W6",
+  "W7",
+  "W8",
+  "W9",
+  "W10",
+  "W11",
+  "W12",
+  "W13",
+  "W14",
+  "W15",
+  "W16",
+  "W17",
+  "W18",
+  "W19",
+  "W20",
+  "W21",
+  "W22"
+ ],
+ "plans": {
+  "check": {
+   "steps": [
+    "X61"
+   ],
+   "backs": [],
+   "is_read": true
+  },
+  "og2560": {
+   "steps": [
+    "L5",
+    "L16",
+    "X62",
+    "S16"
+   ],
+   "backs": [
+    "X63"
+   ],
+   "is_read": false
+  },
+  "og2560si": {
+   "steps": [
+    "L5",
+    "L16",
+    "X62",
+    "X70",
+    "S16"
+   ],
+   "backs": [
+    "X71",
+    "X63"
+   ],
+   "is_read": false
+  },
+  "og2560nometa": {
+   "steps": [
+    "L5",
+    "L16",
+    "X66",
+    "S16"
+   ],
+   "backs": [
+    "X63"
+   ],
+   "is_read": false
+  },
+  "og4224": {
+   "steps": [
+    "N16",
+    "H5",
+    "K16",
+    "X64",
+    "S16"
+   ],
+   "backs": [
+    "X65"
+   ],
+   "is_read": false
+  },
+  "og4224nometa": {
+   "steps": [
+    "N16",
+    "H5",
+    "K16",
+    "X67",
+    "S16"
+   ],
+   "backs": [
+    "X65"
+   ],
+   "is_read": false
+  },
+  "og4224r300": {
+   "steps": [
+    "N16",
+    "H5",
+    "K16",
+    "X68",
+    "S16"
+   ],
+   "backs": [
+    "X69"
+   ],
+   "is_read": false
+  },
+  "realrows": {
+   "steps": [
+    "H5",
+    "L16",
+    "X62",
+    "S16"
+   ],
+   "backs": [
+    "X63"
+   ],
+   "is_read": false
+  },
+  "realrowssi": {
+   "steps": [
+    "H5",
+    "L16",
+    "X62",
+    "X70",
+    "S16"
+   ],
+   "backs": [
+    "X71",
+    "X63"
+   ],
+   "is_read": false
+  }
+ },
+ "files": {
+  "fx3boot_helper": {
+   "sha256": "8782640b90a01392b4810dc593fb75a9a0852ba9b457df4f2aefef63812b6459",
+   "size": 29136
+  },
+  "fx3boot_cp.so": {
+   "sha256": "797b9bbc28ed98638bb5337a6f14907eaa78feca3bfd7e57556802f2c8f5009b",
+   "size": 6064
+  },
+  "fx3boot_hook.so": {
+   "sha256": "f1dff79bfeb507f7dfa94bafd20190632b0a4b77ba01243b29766aa551339cc7",
+   "size": 7896
+  },
+  "libJit_fx3_X61.so": {
+   "sha256": "6b66cc3bdda70b77e8186e53676028d735991c26217684dc21d167c6eee2390f",
+   "size": 56560
+  },
+  "libJit_fx3_X60.so": {
+   "sha256": "4bab96af953126035905b17f880f20e6f105917548db04963fe532074e4fdf03",
+   "size": 29328
+  },
+  "libJit_fx3_X62.so": {
+   "sha256": "08ead5901646c7d7aef4cb952c831bf65570bb62f9c7321fae5c514f54b50d81",
+   "size": 30136
+  },
+  "libJit_fx3_X63.so": {
+   "sha256": "93ab85ace25b4db1b39d5556dbcd1a9b8a7f32d7a13507c79cdfbdc7035fa355",
+   "size": 30144
+  },
+  "libJit_fx3_X64.so": {
+   "sha256": "66340303391eff9d11a8898ba196dcb3a13a586cd877dc724178f621ae60395f",
+   "size": 37368
+  },
+  "libJit_fx3_X65.so": {
+   "sha256": "36898415f34af96373d008507efd93a55bb27991b0a0c29b5460eff7415fb781",
+   "size": 37376
+  },
+  "libJit_fx3_X66.so": {
+   "sha256": "9b7a2039a3dbeb433d960d8a772978a691d1f0c6affe379360123f9537d0adf7",
+   "size": 27240
+  },
+  "libJit_fx3_X67.so": {
+   "sha256": "0c865f0279056965e8dc2aaed252c4bb63217bd3a2b20015ee763e5c0560966e",
+   "size": 35880
+  },
+  "libJit_fx3_X68.so": {
+   "sha256": "2e91a7bf1da6d45d930a0d1243feafbcbe3039b473212799f4b0e83ce8970480",
+   "size": 39296
+  },
+  "libJit_fx3_X69.so": {
+   "sha256": "ff5855466cac7825092fad7497251262588ab47eb96890924ec7e86d2810ff8d",
+   "size": 39304
+  },
+  "libJit_fx3_X70.so": {
+   "sha256": "01ac28c09a4ac5ae91bf65d947b0371379bf292e2e209ac35d3329d9cb87b027",
+   "size": 23176
+  },
+  "libJit_fx3_X71.so": {
+   "sha256": "969d30461960b6722cb80e1adeb275aaaed361b8bb8505bf756ff8b1937fbc36",
+   "size": 23184
+  },
+  "libJit_fx3_L5.so": {
+   "sha256": "9911699077a8a9a3b85b288e8c23c7e7063c6a54de5e533c22144f64a8dff1f5",
+   "size": 37200
+  },
+  "libJit_fx3_L16.so": {
+   "sha256": "cf644fb3d893c54ed80bffdde74fc51d7a4aab90bd74486f240ae23aaf3f636f",
+   "size": 16232
+  },
+  "libJit_fx3_S16.so": {
+   "sha256": "bc40334bb9bd44b69f6f6eb268b90f37696e1126c773dfe483acb0f9b369beef",
+   "size": 17480
+  },
+  "libJit_fx3_H5.so": {
+   "sha256": "7666f206965f7adfaa7806fd8dfad7fb994ed45797254c68dd76ac5e11cc3a9a",
+   "size": 37200
+  },
+  "libJit_fx3_N16.so": {
+   "sha256": "2daad0aab3ad7e66915d7c45468fbff377078787ccc1df4d56ca871253ed534f",
+   "size": 17096
+  },
+  "libJit_fx3_K16.so": {
+   "sha256": "a6f89180441a3099323b3494a67fb3e93b61a009d0874e5202888db75c30cee1",
+   "size": 16232
+  }
+ },
+ "steps": {
+  "X60": {
+   "file": "libJit_fx3_X60.so",
+   "sha256": "4bab96af953126035905b17f880f20e6f105917548db04963fe532074e4fdf03",
+   "size": 29328,
+   "what": "outside im.elf: read-only check of ogfile2560_hs_s_fx3_v3"
+  },
+  "X62": {
+   "file": "libJit_fx3_X62.so",
+   "sha256": "08ead5901646c7d7aef4cb952c831bf65570bb62f9c7321fae5c514f54b50d81",
+   "size": 30136,
+   "what": "outside im.elf: apply ogfile2560_hs_s_fx3_v3 (3840x2560 encoder + MP4 headers)"
+  },
+  "X63": {
+   "file": "libJit_fx3_X63.so",
+   "sha256": "93ab85ace25b4db1b39d5556dbcd1a9b8a7f32d7a13507c79cdfbdc7035fa355",
+   "size": 30144,
+   "what": "outside im.elf: put back ogfile2560_hs_s_fx3_v3"
+  },
+  "X64": {
+   "file": "libJit_fx3_X64.so",
+   "sha256": "66340303391eff9d11a8898ba196dcb3a13a586cd877dc724178f621ae60395f",
+   "size": 37368,
+   "what": "outside im.elf: apply ogfile4224_fx3_v1 (4224x2816 encoder + MP4 headers)"
+  },
+  "X65": {
+   "file": "libJit_fx3_X65.so",
+   "sha256": "36898415f34af96373d008507efd93a55bb27991b0a0c29b5460eff7415fb781",
+   "size": 37376,
+   "what": "outside im.elf: put back ogfile4224_fx3_v1"
+  },
+  "X66": {
+   "file": "libJit_fx3_X66.so",
+   "sha256": "9b7a2039a3dbeb433d960d8a772978a691d1f0c6affe379360123f9537d0adf7",
+   "size": 27240,
+   "what": "outside im.elf: apply ogfile2560_hs_s_fx3_v1 (3840x2560 without MP4 headers)"
+  },
+  "X67": {
+   "file": "libJit_fx3_X67.so",
+   "sha256": "0c865f0279056965e8dc2aaed252c4bb63217bd3a2b20015ee763e5c0560966e",
+   "size": 35880,
+   "what": "outside im.elf: apply ogfile4224nm_fx3_v1 (4224x2816 without MP4 headers)"
+  },
+  "X68": {
+   "file": "libJit_fx3_X68.so",
+   "sha256": "2e91a7bf1da6d45d930a0d1243feafbcbe3039b473212799f4b0e83ce8970480",
+   "size": 39296,
+   "what": "outside im.elf: apply ogfile4224r300_fx3_v1 (4224x2816 300 Mbps)"
+  },
+  "X69": {
+   "file": "libJit_fx3_X69.so",
+   "sha256": "ff5855466cac7825092fad7497251262588ab47eb96890924ec7e86d2810ff8d",
+   "size": 39304,
+   "what": "outside im.elf: put back ogfile4224r300_fx3_v1"
+  },
+  "X70": {
+   "file": "libJit_fx3_X70.so",
+   "sha256": "01ac28c09a4ac5ae91bf65d947b0371379bf292e2e209ac35d3329d9cb87b027",
+   "size": 23176,
+   "what": "outside im.elf: apply ogfilesi2560_fx3_v2 (XAVC S-I 4K at 3840x2560)"
+  },
+  "X71": {
+   "file": "libJit_fx3_X71.so",
+   "sha256": "969d30461960b6722cb80e1adeb275aaaed361b8bb8505bf756ff8b1937fbc36",
+   "size": 23184,
+   "what": "outside im.elf: put back ogfilesi2560_fx3_v2"
+  },
+  "X61": {
+   "file": "libJit_fx3_X61.so",
+   "sha256": "6b66cc3bdda70b77e8186e53676028d735991c26217684dc21d167c6eee2390f",
+   "size": 56560,
+   "what": "outside im.elf: read-only check fx3read_v2 reading im.elf maps and memory"
+  },
+  "W1": {
+   "file": "libJit_fx3_W1.so",
+   "sha256": "86f77eeefe82923c7795446eaa860ab349238b8aadd53cf17ee509eae369bef7",
+   "size": 35968,
+   "what": "RAM only: bring fx3boot_helper (29136 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W2": {
+   "file": "libJit_fx3_W2.so",
+   "sha256": "8f0a24f4c05a78003047c76d3432a2320f0f5b7bef15fd9a540f4cacf28c084b",
+   "size": 12880,
+   "what": "RAM only: bring fx3boot_cp.so (6064 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W3": {
+   "file": "libJit_fx3_W3.so",
+   "sha256": "618661c5371ee5d96ae627886628d5b77529ac2d3dec7a87358418469af4840b",
+   "size": 14800,
+   "what": "RAM only: bring fx3boot_hook.so (7896 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W4": {
+   "file": "libJit_fx3_W4.so",
+   "sha256": "21674cc24ea5fa8ff74860676b85d90d504e9d0805b2302e4c3bb4d4b5506528",
+   "size": 62792,
+   "what": "RAM only: bring libJit_fx3_X61.so (56560 bytes, piece 1 of 2) of the start-up loader to the camera's RAM disk"
+  },
+  "W5": {
+   "file": "libJit_fx3_W5.so",
+   "sha256": "47c585b6429c545e80816b8120ad3e1ca9a1472a241d4126f8581890fafaa63c",
+   "size": 7856,
+   "what": "RAM only: bring libJit_fx3_X61.so (56560 bytes, piece 2 of 2) of the start-up loader to the camera's RAM disk"
+  },
+  "W6": {
+   "file": "libJit_fx3_W6.so",
+   "sha256": "2b4a4e8e593a2487d251f59335a49cb0de798ce2b7dc76d75cbe668f02e3e3b9",
+   "size": 36168,
+   "what": "RAM only: bring libJit_fx3_X60.so (29328 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W7": {
+   "file": "libJit_fx3_W7.so",
+   "sha256": "0e22246ed08500b6aca8b5dd5546794a055e4e4a7f82868535fb98fe95800afa",
+   "size": 37048,
+   "what": "RAM only: bring libJit_fx3_X62.so (30136 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W8": {
+   "file": "libJit_fx3_W8.so",
+   "sha256": "2f597bdc4741a53e9138f446175d6f0da09c39416315260c9e091bbd38a02526",
+   "size": 36984,
+   "what": "RAM only: bring libJit_fx3_X63.so (30144 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W9": {
+   "file": "libJit_fx3_W9.so",
+   "sha256": "0ae3176262ccac2ed989a52d6535582db1eb925fef7bab4ff1d2739c7eac178d",
+   "size": 44280,
+   "what": "RAM only: bring libJit_fx3_X64.so (37368 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W10": {
+   "file": "libJit_fx3_W10.so",
+   "sha256": "64e4ba5d09b1f96a37366bc6e3688d387d5e6a1c5b1dc19279e6ab2eefd347dc",
+   "size": 44216,
+   "what": "RAM only: bring libJit_fx3_X65.so (37376 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W11": {
+   "file": "libJit_fx3_W11.so",
+   "sha256": "6a63c9adffc21137b46cf8fe85806616595d56f1c429981c32614f4c0fe01d99",
+   "size": 34152,
+   "what": "RAM only: bring libJit_fx3_X66.so (27240 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W12": {
+   "file": "libJit_fx3_W12.so",
+   "sha256": "8299ee3c65daea0a2019d36fb550517dc5c9677b7c28e7d0c052d4b2e062a1db",
+   "size": 42792,
+   "what": "RAM only: bring libJit_fx3_X67.so (35880 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W13": {
+   "file": "libJit_fx3_W13.so",
+   "sha256": "275aebb7f3167beddf39dd120277ee4d9183d6cb2126b1cd60847a6d70048ed5",
+   "size": 46136,
+   "what": "RAM only: bring libJit_fx3_X68.so (39296 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W14": {
+   "file": "libJit_fx3_W14.so",
+   "sha256": "d60ed3621ca388858d9c87b6607d094e1418d77712660ed3b6de094000b8db0e",
+   "size": 46216,
+   "what": "RAM only: bring libJit_fx3_X69.so (39304 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W15": {
+   "file": "libJit_fx3_W15.so",
+   "sha256": "776b50d9f06ee05ddb5e30c0830ef55de1fc35d3ba67d4a0f24dadfd5dc6e4a3",
+   "size": 30088,
+   "what": "RAM only: bring libJit_fx3_X70.so (23176 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W16": {
+   "file": "libJit_fx3_W16.so",
+   "sha256": "76dd4cb48302d0558cc68f6a6c8bbc6a27f5043fcfc14151c506fad5146812fa",
+   "size": 30024,
+   "what": "RAM only: bring libJit_fx3_X71.so (23184 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W17": {
+   "file": "libJit_fx3_W17.so",
+   "sha256": "be9444e900e292db82cc250291f3412cf85b5688f00adc6a547b4723e003ca4b",
+   "size": 44040,
+   "what": "RAM only: bring libJit_fx3_L5.so (37200 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W18": {
+   "file": "libJit_fx3_W18.so",
+   "sha256": "5f829d5067adc12e11782f0cb67bef9364fed73ef78d334e6370bc98a6cf5dd5",
+   "size": 23144,
+   "what": "RAM only: bring libJit_fx3_L16.so (16232 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W19": {
+   "file": "libJit_fx3_W19.so",
+   "sha256": "c874441ee653066ef15aebf8fff3c5fd16f519ed17387323ea49dca8b6c9c1e7",
+   "size": 24392,
+   "what": "RAM only: bring libJit_fx3_S16.so (17480 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W20": {
+   "file": "libJit_fx3_W20.so",
+   "sha256": "1a1a5be8171f8e86d3418cb18680f7e0b6b97ad5803b2e79223372ed302130f6",
+   "size": 44040,
+   "what": "RAM only: bring libJit_fx3_H5.so (37200 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W21": {
+   "file": "libJit_fx3_W21.so",
+   "sha256": "3ee073fa2a67f3c5d805c7db6dcb05a9c8570207073422599248d29defc4f208",
+   "size": 24008,
+   "what": "RAM only: bring libJit_fx3_N16.so (17096 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W22": {
+   "file": "libJit_fx3_W22.so",
+   "sha256": "0ef8020ba6a2909510bd0f52d7bbf3702f83a783309994096c1950e1c45b5295",
+   "size": 23144,
+   "what": "RAM only: bring libJit_fx3_K16.so (16232 bytes) of the start-up loader to the camera's RAM disk"
+  },
+  "W30": {
+   "file": "libJit_fx3_W30.so",
+   "sha256": "be72cfaf8b7bb6b0f892b1a67646f649cd021d7c062ddc09171ab6ae47c64e13",
+   "size": 11648,
+   "what": "RAM only: start the start-up loader's helper once, now, from the RAM copy (the chosen plan); no flash is written"
+  },
+  "W40": {
+   "file": "libJit_fx3_W40.so",
+   "sha256": "c281730600423c5a9d3fa7b247a4150dff0fa93cf5bd087ff93e27cc9d88f8f4",
+   "size": 14872,
+   "what": "FLASH: install the start-up loader (copies its checked files to /etc/fx3boot and writes /etc/ld.so.preload)"
+  },
+  "W41": {
+   "file": "libJit_fx3_W41.so",
+   "sha256": "764439bb54f7176605ef6c750563dde173c852b5292f5dd2144adcb64a6d4418",
+   "size": 7288,
+   "what": "FLASH: uninstall the start-up loader (removes /etc/ld.so.preload first, then /etc/fx3boot and RAM marks)"
+  },
+  "W42": {
+   "file": "libJit_fx3_W42.so",
+   "sha256": "09cee6dfe7bc7057ebabc16d970b86d18c53a0d006b02aaffb17e39e1ea839fd",
+   "size": 20752,
+   "what": "read-only: status of the start-up loader (what is installed, RAM staging, helper log & reports)"
+  },
+  "W50": {
+   "file": "libJit_fx3_W50.so",
+   "sha256": "1340e42b6df4162bc5c1d884790417072928fa0798ddd79aa463ef409cf3a41e",
+   "size": 4208,
+   "what": "RAM only: choose the helper's plan for W30: check (read-only X61 from outside im.elf)"
+  },
+  "W51": {
+   "file": "libJit_fx3_W51.so",
+   "sha256": "09d49c08c4bdd6760ed169646744322b7c9da67f9dbb8daaaac9ecc19117effc",
+   "size": 4224,
+   "what": "RAM only: choose the helper's plan for W30: og2560 (3840x2560 open gate 24p/25p/30p NTSC/PAL)"
+  },
+  "W52": {
+   "file": "libJit_fx3_W52.so",
+   "sha256": "6745f41b3670ed122866ac19ed333ae2406bd8f2865a307366c8c599efb4427d",
+   "size": 4216,
+   "what": "RAM only: choose the helper's plan for W30: og2560si (3840x2560 + XAVC S-I 4K)"
+  },
+  "W53": {
+   "file": "libJit_fx3_W53.so",
+   "sha256": "d2634ee0ba966390196cfa5f4619f4b45b65a22e61b0f06fab90c6aea0f3d368",
+   "size": 4304,
+   "what": "RAM only: choose the helper's plan for W30: og2560nometa (3840x2560 without MP4 headers)"
+  },
+  "W54": {
+   "file": "libJit_fx3_W54.so",
+   "sha256": "f9d24be504575561cd25c2d0cfa430c996ff2c253f1a23d9a2a645d70f788236",
+   "size": 4224,
+   "what": "RAM only: choose the helper's plan for W30: og4224 (4224x2816 open gate)"
+  },
+  "W55": {
+   "file": "libJit_fx3_W55.so",
+   "sha256": "569be340489076a6079d157f387f77c9bde35c47a7fb5e0ea9dc12767decb3c2",
+   "size": 4304,
+   "what": "RAM only: choose the helper's plan for W30: og4224nometa (4224x2816 without MP4 headers)"
+  },
+  "W56": {
+   "file": "libJit_fx3_W56.so",
+   "sha256": "a615810c9404d4992988dfcfeff5cd61583ce88b0399ca5109781e3342d49ebc",
+   "size": 4240,
+   "what": "RAM only: choose the helper's plan for W30: og4224r300 (4224x2816 300 Mbps)"
+  },
+  "W57": {
+   "file": "libJit_fx3_W57.so",
+   "sha256": "d8d1c50e9ea91337fd0af9a0f939fc0621129954de0c3f2b21fb758c663df2b6",
+   "size": 4216,
+   "what": "RAM only: choose the helper's plan for W30: realrows (4224x2816 sensor into 3840x2560)"
+  },
+  "W58": {
+   "file": "libJit_fx3_W58.so",
+   "sha256": "1968508c1c38e1b96580990561a0e50b56942efa6ee393dfb1bc86c0fde0b94b",
+   "size": 4304,
+   "what": "FLASH (one empty file): switch the start-up hook off (/etc/fx3boot/off)"
+  },
+  "W59": {
+   "file": "libJit_fx3_W59.so",
+   "sha256": "0368fa8b7b46aed2dec241545deb2c447a6a22f066a876082e1410f38e21a89f",
+   "size": 3760,
+   "what": "FLASH: switch the start-up hook on again (removes /etc/fx3boot/off)"
+  },
+  "W60": {
+   "file": "libJit_fx3_W60.so",
+   "sha256": "ea983f63cfd70583bbdb4580620c60f8b369b39e47f820a60cab21a441aaa635",
+   "size": 4240,
+   "what": "RAM only: choose the helper's plan for W30: realrowssi (realrows + XAVC S-I 4K)"
+  }
+ }
+}

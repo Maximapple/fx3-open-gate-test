@@ -1,0 +1,66 @@
+emu_fx3boot.py (OFFLINE-EMULATED ONLY — NOT YET RUN ON RAM-ONLY OR PHYSICAL HARDWARE), build fx3boot_v1
+PASS  5.1a pins exact SHA-256 match (21 payload files, 49 kit steps)
+PASS  5.1b stock camera baseline: /bin/ld-2.25.so + libc-2.25.so + busybox + startBTCore.sh + btproperty.elf run cleanly
+PASS  5.1c kit staging W1..W22 staged 21 exact files to /tmp_wbshd/fx3boot
+PASS  5.1d staged RAM copies match pins SHA-256 byte-for-byte
+PASS  5.1e W40 refuses install on cold boot (suspend_stats=0), flash untouched
+PASS  5.1f W40 refuses install when /etc/ld.so.preload holds another line
+PASS  5.1g W40 installs loader to /etc/fx3boot and writes /etc/ld.so.preload
+PASS  5.1g2 W40 reinstall unlinks /etc/ld.so.preload before copying files and restores it last
+PASS  5.1h W42 status confirms complete installed copy
+PASS  5.1i W58 sets /etc/fx3boot/off
+PASS  5.1j /etc/fx3boot/off skips SD card and steps cleanly
+PASS  5.1k W59 removes /etc/fx3boot/off
+PASS  5.1l W41 uninstall removes /etc/ld.so.preload and /etc/fx3boot cleanly
+PASS  5.1m 1-byte tampered payload refused by hook SHA-256 check, names tampered file
+PASS  5.1n HAZARD verified under real ld-2.25.so: truncated fx3boot_hook.so (1000/3000/6000 B of 7896 B) kills program at load
+PASS  5.1o.1 plan og2560 (fat32): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.1 og2560 cp: all 922 site bytes of L5+L16+S16 match target; transfer log shows exact 922 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.1 og2560 encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.2 plan og2560si (exfat): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.2 og2560si cp: all 922 site bytes of L5+L16+S16 match target; transfer log shows exact 922 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.2 og2560si encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.3 plan og2560nometa (fat16): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.3 og2560nometa cp: all 922 site bytes of L5+L16+S16 match target; transfer log shows exact 922 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.3 og2560nometa encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.4 plan og4224 (mbr): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.4 og4224 cp: all 1094 site bytes of N16+H5+K16+S16 match target; transfer log shows exact 1094 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.4 og4224 encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.5 plan og4224nometa (fat32): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.5 og4224nometa cp: all 1094 site bytes of N16+H5+K16+S16 match target; transfer log shows exact 1094 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.5 og4224nometa encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.6 plan og4224r300 (fat32): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.6 og4224r300 cp: all 1094 site bytes of N16+H5+K16+S16 match target; transfer log shows exact 1094 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.6 og4224r300 encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.7 plan realrows (fat32): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.7 realrows cp: all 1068 site bytes of H5+L16+S16 match target; transfer log shows exact 1068 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.7 realrows encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1o.8 plan realrowssi (fat32): all steps DONE, 60s Rule B cleared, kit result preserved
+PASS  5.1p.8 realrowssi cp: all 1068 site bytes of H5+L16+S16 match target; transfer log shows exact 1068 changed bytes, 0 stray, 0 osal errors
+PASS  5.1q.8 realrowssi encoder: av-cam.bin + libmpr.so match designs byte-for-byte
+PASS  5.1r ld-2.25.so resolves libsencore.so to fx3boot_cp.so (never opens /usr/lib/libsencore.so)
+PASS  5.1s fail_cache with encoder applied (og2560si): 2-step put-back X71+X63 restores av-cam.bin + libmpr.so to exact stock
+PASS  5.1t wrong /version.txt stops before touching anything
+PASS  5.1u two im.elf processes refused cleanly
+PASS  5.1v check plan on stock: X61 VERDICT READY, 0 cp writes
+PASS  5.1w W51 selects plan og2560 on RAM disk
+PASS  5.1x W30 RAM-only run executes plan og2560, preserves W30 result, leaves /etc untouched
+PASS  5.1y W30 RAM-only cp: all 922 site bytes of L5+L16+S16 match target; transfer log shows exact 922 changed bytes, 0 stray, 0 osal errors
+PASS  5.2 storm test: 17 processes loaded fx3boot_hook.so via /etc/ld.so.preload -> strictly 1 helper exec, baseline output preserved
+PASS  5.3 broken-claim test: Rule C/D detected second helper, unlinked /etc/ld.so.preload first, removed /etc/fx3boot/, 0 cp writes
+PASS  5.4a Rule A boot 1 (cold, no SD): empty 0-byte nosd created, loader stays, 0 steps
+PASS  5.4b Rule A boot 2 (cold, no SD): self-removed (/etc/ld.so.preload & /etc/fx3boot gone)
+PASS  5.4c Rule A reset: SD card without FX3BOOT.TXT clears nosd on cold boot and keeps loader installed
+PASS  5.4d SD file unrecognized: applies nothing, keeps loader installed
+PASS  5.4d SD file oversized: applies nothing, keeps loader installed
+PASS  5.4i warm boot without SD after og2560si: run_off_putback restores encoder side to exact stock and keeps loader installed
+PASS  5.4e Rule B PID-change within 60 s: keeps 0-byte try1 counter
+PASS  5.4f Rule B 2nd failure: try1 + try2 both present
+PASS  5.4g Rule B boot 3: two uncleared attempts -> self-removes immediately before any step
+PASS  5.4h Rule C (non-empty nosd): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (symlink try1): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (try2 without try1): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (unreadable try1 (0000)): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (unwritable /etc/fx3boot (0555)): immediate self-removal, 0 steps run
+PASS  5.5 trace audit: 1549 syscalls verified (0 mounts, 0 symlinks, 0 /dev/mmcb* writes, 0 unauthorized flash writes)
+ALL PASS (64 checks)
