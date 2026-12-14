@@ -166,4 +166,4 @@ def test_unicorn_section5_all_gates():
     r_ro = subprocess.run([sys.executable, "-B", str(EMU / "emu_fx3read_out.py")], env=env, capture_output=True, text=True, check=True)
     assert "ALL PASS" in r_ro.stdout
     r_boot = subprocess.run([sys.executable, "-B", str(EMU / "emu_fx3boot.py")], env=env, capture_output=True, text=True, check=True)
-    assert "ALL PASS (64 checks)" in r_boot.stdout
+    assert "ALL PASS (66 checks)" in r_boot.stdout

@@ -61,6 +61,8 @@ PASS  5.4h Rule C (non-empty nosd): immediate self-removal, 0 steps run
 PASS  5.4h Rule C (symlink try1): immediate self-removal, 0 steps run
 PASS  5.4h Rule C (try2 without try1): immediate self-removal, 0 steps run
 PASS  5.4h Rule C (unreadable try1 (0000)): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (readonly try1 (0444)): immediate self-removal, 0 steps run
+PASS  5.4h Rule C (unexpected try3): immediate self-removal, 0 steps run
 PASS  5.4h Rule C (unwritable /etc/fx3boot (0555)): immediate self-removal, 0 steps run
-PASS  5.5 trace audit: 1549 syscalls verified (0 mounts, 0 symlinks, 0 /dev/mmcb* writes, 0 unauthorized flash writes)
-ALL PASS (64 checks)
+PASS  5.5 trace audit: 1555 syscalls verified (0 mounts, 0 symlinks, 0 /dev/mmcb* writes, 0 unauthorized flash writes)
+ALL PASS (66 checks)

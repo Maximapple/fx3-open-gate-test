@@ -35,6 +35,8 @@ typedef long i64;
 #define AT_FDCWD (-100)
 #define AT_SYMLINK_NOFOLLOW 0x100
 #define AT_REMOVEDIR 0x200
+#define R_OK 4
+#define W_OK 2
 #define O_RDONLY 0
 #define O_WRONLY 1
 #define O_RDWR 2
@@ -91,6 +93,7 @@ __attribute__((unused)) static i64 sc(i64 n, i64 a, i64 b, i64 c, i64 d, i64 e, 
 #define sys_lstat(p, st) sc(NR_newfstatat, AT_FDCWD, (i64)(p), (i64)(st), AT_SYMLINK_NOFOLLOW, 0, 0)
 #define sys_fstat(fd, st) sc(NR_fstat, (fd), (i64)(st), 0, 0, 0, 0)
 #define sys_exists(p) (sc(NR_faccessat, AT_FDCWD, (i64)(p), 0, 0, 0, 0) == 0)
+#define sys_access(p, m) sc(NR_faccessat, AT_FDCWD, (i64)(p), (m), 0, 0, 0)
 
 __attribute__((unused)) static void sys_sleep(i64 sec, i64 nsec)
 {

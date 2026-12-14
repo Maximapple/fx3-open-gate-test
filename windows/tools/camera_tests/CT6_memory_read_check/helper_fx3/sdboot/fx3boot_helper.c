@@ -161,12 +161,36 @@ static int ctr_check(const char *path)
     if (r < 0) return -1;
     if ((fx3_stat_mode(&st) & S_IFMT) != S_IFREG) return -1;
     if (fx3_stat_size(&st) != 0) return -1;
-    i64 fd = sys_open(path, O_RDONLY | O_NOFOLLOW, 0);
+    i64 fd = sys_open(path, O_RDWR | O_NOFOLLOW, 0);
     if (fd < 0) return -1;
     i64 nr = sys_read(fd, probe, sizeof probe);
     sys_close(fd);
     if (nr != 0) return -1;
     return 1;
+}
+
+static int ctr_dir_healthy(void)
+{
+    static u8 d[4096];
+    if (sys_access(FLASH, R_OK | W_OK) < 0) return 0;
+    i64 fd = sys_open(FLASH, O_RDONLY | O_DIRECTORY, 0), n;
+    if (fd < 0) return 0;
+    while ((n = sc(NR_getdents64, fd, (i64)d, sizeof d, 0, 0, 0)) > 0) {
+        for (i64 q = 0; q < n; ) {
+            u16 reclen = *(const u16 *)(d + q + 16);
+            if (reclen == 0) break;
+            const char *nm = (const char *)d + q + 19;
+            if ((starts(nm, "try") && !streq(nm, "try1") && !streq(nm, "try2"))
+                || (starts(nm, "nosd") && !streq(nm, "nosd"))
+                || starts(nm, "attempt") || starts(nm, "coldboot")) {
+                sys_close(fd);
+                return 0;
+            }
+            q += reclen;
+        }
+    }
+    sys_close(fd);
+    return n >= 0;
 }
 
 static int ctr_create_empty(const char *path)
@@ -689,6 +713,12 @@ int helper_main(int argc, char **argv)
     /* Rule C & Rule B check BEFORE anything else runs (Rule E). */
     int has_try1 = 0, has_try2 = 0;
     if (on_flash) {
+        if (!ctr_dir_healthy()) {
+            say("Rule C: counter folder unwritable or unexpected counter file — removing the loader");
+            self_remove();
+            say("END: removed by Rule C");
+            return 0;
+        }
         int c_nosd = ctr_check(FLASH "/nosd");
         int c_t1 = ctr_check(FLASH "/try1");
         int c_t2 = ctr_check(FLASH "/try2");

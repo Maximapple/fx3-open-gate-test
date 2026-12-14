@@ -1308,6 +1308,7 @@ class Proc:
                     uc.mem_write(addr, bytes(self.k.buf_phys[off - BUF_PHYS : off - BUF_PHYS + min(ln, 0x2000)]).ljust(ln, b"\0"))
                     self.devmem_maps.append((addr, off, min(ln, 0x2000), _prot))
                 elif f.kind == "devmem" and AVCAM_PHYS <= off < AVCAM_PHYS + len(self.k.avcam_mem):
+                    self._trace("mmap_avcam", f"{hex(off)} fl={oct(f.flags)}")
                     o = off - AVCAM_PHYS
                     uc.mem_write(addr, bytes(self.k.avcam_mem[o : o + ln]).ljust(ln, b"\0"))
                     self.devmem_maps.append((addr, off, ln, _prot))
@@ -1964,6 +1965,8 @@ def gate_5_4_power_sequences(hc: dict, pins: dict, models: dict):
         ("symlink try1", lambda kr: kr.nodes.__setitem__("/etc/fx3boot/try1", Node("symlink", kr._ino(), mode=0o120777, target="/etc/passwd")), True),
         ("try2 without try1", lambda kr: kr.write_file("/etc/fx3boot/try2", b""), True),
         ("unreadable try1 (0000)", lambda kr: kr.write_file("/etc/fx3boot/try1", b"", 0o000), True),
+        ("readonly try1 (0444)", lambda kr: kr.write_file("/etc/fx3boot/try1", b"", 0o444), True),
+        ("unexpected try3", lambda kr: kr.write_file("/etc/fx3boot/try3", b""), True),
         ("unwritable /etc/fx3boot (0555)", lambda kr: setattr(kr.nodes["/etc/fx3boot"], "mode", 0o040555), False),
     ):
         k = Kernel(hc)
@@ -2035,6 +2038,10 @@ def gate_5_5_trace(hc: dict, pins: dict, models: dict):
             bad.append(("disallowed rename", pid, exe, detail))
         elif op == "mkdir":
             bad.append(("disallowed mkdir", pid, exe, detail))
+        elif op == "mmap_avcam":
+            fl_val = int(detail.split(" fl=")[1], 8)
+            if fl_val & 0x101000:
+                bad.append(("mmap_avcam_osync", pid, exe, detail))
         elif op == "pwrite":
             path = detail.split("@")[0]
             if path == "/dev/mem":
