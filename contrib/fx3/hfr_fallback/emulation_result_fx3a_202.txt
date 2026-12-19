@@ -1,0 +1,27 @@
+OFFLINE-EMULATED ONLY — not yet tested on physical hardware
+Target: ILME-FX3A 2.02 (against pre-built hfr_fallback_fx3_v3 .so files from 4b7567f)
+
+Artifact SHA-256:
+  FX3A 2.02 cpapp-b.bin: 7dd27e9d1b2e2a9f (full image differs from FX3 7.02 c90d00d807874a53)
+  FX3A 2.02 libmpr.so:   db4e1734f0f40f73 (full image differs from FX3 7.02 9aeef3b9edb3d011)
+
+Site & guard parity vs FX3 7.02:
+  cpapp-b.bin guard/site diffs: 0
+  libmpr.so guard/site diffs:   0
+  h15 code pages 0x857000 & 0x859000: identical
+
+Emulation results (real FX3A 2.02 cpapp-b.bin + libmpr.so, pre-built .so files):
+  [1/12]  h15 probe_127b520 on stock: READY, val_127b520=0x2820 decoded, 0 writes, O_RDONLY
+  [2/12]  h15 code-page mismatch refusal: PASS (0 data read)
+  [3/12]  h16 cave apply: 68 words written, Thumb-2 stock (78/78), h15 flags partial
+  [4/12]  k16 commit apply: 4 atomic 4B words written, h15 APPLIED, Thumb-2 78/78 PASS
+  [5/12]  cpapp idempotency: re-running h16 + k16 writes 0 bytes
+  [6/12]  cpapp putback (k17 FIRST, h17 SECOND): bit-exact stock restored
+  [7/12]  cpapp refusals (204/204) & rollbacks (14/14): PASS
+  [8/12]  h36 check on stock: READY (0 writes, O_RDONLY)
+  [9/12]  h37 apply: 32 sites written in strict atomic order
+  [10/12] h36 APPLIED + Unicorn AArch64 full matrix: 745/745 PASS
+  [11/12] h37 idempotency (0 writes) + h38 putback (bit-exact stock): PASS
+  [12/12] libmpr refusals (166/166) & rollbacks (64/64): PASS
+
+SUMMARY: 12/12 ELF stages PASS | Thumb-2: 78/78 PASS | AArch64: 745/745 PASS | Refusals: 370/370 | Rollbacks: 78/78 | 0 failed
