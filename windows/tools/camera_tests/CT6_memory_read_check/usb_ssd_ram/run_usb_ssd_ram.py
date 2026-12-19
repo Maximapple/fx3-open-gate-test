@@ -30,7 +30,7 @@ SUPPORTED_FIRMWARES = {
     "2.02": "ILME-FX3A",
 }
 LIB_PATH = HERE / "libJit_fx3_usb_ssd_ram.so"
-LIB_SHA256 = "a6fbf8ded9efe2c895c462ee3e7eed6625540a0bfd975e7546ae1b475802be8a"
+LIB_SHA256 = "6b3cd6fa4f1b91d6b28dcc59d85293aca2e20b4231bafb4602b4d782c57cb75d"
 DEVINFO = CT6 / "helper_fx3" / "DeviceInfo.xml"
 OUT_ROOT = HERE / "out"
 

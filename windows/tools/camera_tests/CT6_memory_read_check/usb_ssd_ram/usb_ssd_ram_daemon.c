@@ -629,6 +629,77 @@ static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char 
     return 0;
 }
 
+
+/* ======================== Read-Only Sysfs USB/SSD Diagnostics ======================== */
+static int read_sysfs_trim(const char *path, char *out, size_t cap) {
+    if (cap < 2) return -1;
+    out[0] = '\0';
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    ssize_t n = read(fd, out, cap - 1);
+    close(fd);
+    if (n <= 0) { out[0] = '\0'; return -1; }
+    out[n] = '\0';
+    size_t start = 0;
+    while (start < (size_t)n && (out[start] == ' ' || out[start] == '\t' || out[start] == '\r' || out[start] == '\n')) {
+        start++;
+    }
+    size_t end = (size_t)n;
+    while (end > start && (out[end - 1] == ' ' || out[end - 1] == '\t' || out[end - 1] == '\r' || out[end - 1] == '\n')) {
+        end--;
+    }
+    if (start > 0) memmove(out, out + start, end - start);
+    out[end - start] = '\0';
+    return 0;
+}
+
+static void log_ssd_usb_diagnostics(void) {
+    char vendor[32], model[64], product[64], tmp[64];
+    unsigned long max_kb = 0, speed_mbps = 0, vid = 0, pid = 0;
+    vendor[0] = '\0'; model[0] = '\0'; product[0] = '\0';
+
+    if (read_sysfs_trim("/sys/block/sda/queue/max_sectors_kb", tmp, sizeof(tmp)) == 0) {
+        max_kb = strtoul(tmp, NULL, 10);
+    }
+    (void)read_sysfs_trim("/sys/block/sda/device/vendor", vendor, sizeof(vendor));
+    (void)read_sysfs_trim("/sys/block/sda/device/model", model, sizeof(model));
+
+    DIR *dir = opendir("/sys/bus/usb/devices");
+    if (dir) {
+        struct dirent *de;
+        while ((de = readdir(dir)) != NULL) {
+            if (de->d_name[0] == '.') continue;
+            char p[320];
+            snprintf(p, sizeof(p), "/sys/bus/usb/devices/%s/idVendor", de->d_name);
+            if (read_sysfs_trim(p, tmp, sizeof(tmp)) != 0) continue;
+            unsigned long v = strtoul(tmp, NULL, 16);
+            if (v == 0UL || v == 0x1d6bUL) continue; /* skip Linux xHCI root hubs */
+            vid = v;
+            snprintf(p, sizeof(p), "/sys/bus/usb/devices/%s/idProduct", de->d_name);
+            if (read_sysfs_trim(p, tmp, sizeof(tmp)) == 0) pid = strtoul(tmp, NULL, 16);
+            snprintf(p, sizeof(p), "/sys/bus/usb/devices/%s/speed", de->d_name);
+            if (read_sysfs_trim(p, tmp, sizeof(tmp)) == 0) speed_mbps = strtoul(tmp, NULL, 10);
+            snprintf(p, sizeof(p), "/sys/bus/usb/devices/%s/product", de->d_name);
+            (void)read_sysfs_trim(p, product, sizeof(product));
+            break;
+        }
+        closedir(dir);
+    }
+
+    log_msg("  usb diag: %04lx:%04lx vendor=\"%s\" model=\"%s\" product=\"%s\" speed=%luMbps max_sectors_kb=%lu",
+            vid, pid, vendor, model, product, speed_mbps, max_kb);
+    if (speed_mbps > 0 && speed_mbps < 5000UL) {
+        log_msg("  WARN: USB link negotiated %lu Mbps (< 5000 Mbps) — try a 10 Gbps USB-C cable/enclosure",
+                speed_mbps);
+    }
+}
+
+static int sda_present_ro(void) {
+    char tmp[32];
+    if (read_sysfs_trim("/sys/block/sda/size", tmp, sizeof(tmp)) != 0) return 0;
+    return (strtoull(tmp, NULL, 10) > 0ULL) ? 1 : 0;
+}
+
 static void teardown_usb(int otg_fd, int bp_fd) {
     if (otg_fd >= 0) {
         (void)ioctl(otg_fd, OTGCORE_IOCTL_STOP);
@@ -737,6 +808,7 @@ int main(void) {
                 }
                 sda_ok = 1;
                 close(sfd);
+                log_ssd_usb_diagnostics();
                 break;
             }
             close(sfd);
@@ -768,8 +840,18 @@ int main(void) {
     log_msg("OUTCOME: USB_SSD_RAM_ARMED (%s %s -> /dev/sda)", TARGET_SLOT_DESC, target_path);
     tally_blink(3, 100);
 
-    /* Hold otg_fd / bp_fd open until SIGTERM or power-off (battery pull reverts 100% to stock). */
-    while (!g_stop) sleep(10);
+    /* Hold otg_fd / bp_fd open until SIGTERM or power-off (battery pull reverts 100% to stock).
+     * Read-only edge-triggered /sys/block/sda/size poll logs disconnect/reappear without mutating im.elf. */
+    int was_present = 1;
+    while (!g_stop) {
+        sleep(2);
+        int cur_present = sda_present_ro();
+        if (cur_present != was_present) {
+            log_msg(cur_present ? "INFO: /dev/sda reappeared" : "WARN: /dev/sda disconnected");
+            if (cur_present) log_ssd_usb_diagnostics();
+            was_present = cur_present;
+        }
+    }
     teardown_usb(otg_fd, bp_fd);
     return 0;
 }
