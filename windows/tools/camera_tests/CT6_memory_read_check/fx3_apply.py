@@ -107,10 +107,13 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
-         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
+         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17"),
+         # 4K 100p/120p Gyroflow metadata (gyro120_fx3_v1; FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)
+         "gyro-120p": ("W19",), "gyro-120p-putback": ("W20",)}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
+GYRO120_STATES = ("gyro-120p", "gyro-120p-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -291,7 +294,7 @@ def check_ready(facts):
 def one_session_plan(steps, applying):
     """The read-only check first for an apply (nothing is written unless it says READY), then the steps.
     Steps that start with their own read-only check (b15) skip the generic check so they can run on top of an applied open-gate state."""
-    return (("check",) if applying and steps[0] != "b15" else ()) + tuple(steps)
+    return (("check",) if applying and steps[0] not in ("b15", "W19") else ()) + tuple(steps)
 
 
 def kit_adapter(plan):
@@ -397,6 +400,7 @@ def main():
     ap.add_argument("--nrs-off", action="store_true", help="disable spatial NR CamNrs (Y16/Y17, or Z16/Z17 with --lim28-off) in video")
     ap.add_argument("--lim28-off", action="store_true", help="disable high-ISO LIM28 spatial limiter (U16/U17, or Z16/Z17 with --nrs-off/--nr-off)")
     ap.add_argument("--ddxbase", action="store_true", help="with an open-gate apply/putback: include ddxbase_fx3_v1 open-gate dead/hot-pixel fix (b15/a16/b16 apply, b17/a17 putback; offline-emulated only, NOT yet run on a physical FX3 / FX3A)")
+    ap.add_argument("--gyro-120p", action="store_true", help="relax SD card speed/exFAT fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus for 4K 100p/120p Gyroflow metadata (W19/W20; FX3 7.02 & FX3A 2.02); OFFLINE-EMULATED ONLY — not yet tested on physical hardware")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
         raise SystemExit("--movie-check and --no-movie-session say opposite things. Nothing was sent.")
@@ -415,8 +419,8 @@ def main():
     if a.ddxbase and not state:
         raise SystemExit("--ddxbase goes with an open-gate apply or put back (use ddxbase / ddxbase-putback standalone). Nothing was sent.")
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
-    if any_nr and a.what == "ddxbase-check":
-        raise SystemExit("ddxbase-check is read-only; NR flags apply to write forms only. Nothing was sent.")
+    if (any_nr or a.gyro_120p) and a.what == "ddxbase-check":
+        raise SystemExit("ddxbase-check is read-only; write flags apply to write forms only. Nothing was sent.")
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
@@ -429,7 +433,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "gyro-120p")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -437,6 +441,8 @@ def main():
     elif any_nr:
         extra_nr = nr_steps(applying, a.nr_off, a.nrv_off, a.nrs_off, a.lim28_off, standalone=False)
         steps = steps + extra_nr if applying else extra_nr + steps
+    if a.gyro_120p and a.what not in GYRO120_STATES:
+        steps = steps + ("W19",) if applying else ("W20",) + steps
     closing = a.what in APPLIES or a.what == "screen"  # the closing read-only session in Movie: only after the open-gate or screen steps
     new_state = a.what in ("apply4224", "realrows")
     for k in steps:                                  # every library must be the pinned one before anything starts
@@ -473,7 +479,7 @@ def main():
         say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
     chk = last_check()
-    if a.replug and applying and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
+    if a.replug and applying and a.what != "gyro-120p" and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
@@ -503,6 +509,9 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
+    elif a.what in GYRO120_STATES:
+        say("4K 100p/120p Gyroflow metadata (gyro120_fx3_v1, FX3 7.02 & FX3A 2.02): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
+        say("  Relaxes only the SD card fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus (per-frame rtmd grows 0xc00 -> 0x2c00; slow SD cards may hit write stalls).")
     elif a.what in DDX_STATES:
         pass
     elif applying:
