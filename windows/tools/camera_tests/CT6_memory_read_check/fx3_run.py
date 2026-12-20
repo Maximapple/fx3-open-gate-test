@@ -183,11 +183,14 @@ WRITE_STEPS = {
     # VN16/VN17: Video NR Off (Temporal+Spatial) vnroff_fx3_v1 (3B in-place cpapp-b.bin, shared FX3/FX3A, 0 caves, 0 overlap vs nrsoff/nrvoff; OFFLINE-EMULATED ONLY).
     "VN16": ("libJit_fx3_vnroff_apply.so", "8718dbb89d1b4e05cd327cf42a1e70e4fa8d940f12c6eb7c6ed7a2134de3e33c", "apply vnroff_fx3_v1 (FX3/FX3A: Video NR Off Temporal+Spatial, 3B in-place; OFFLINE-EMULATED ONLY)"),
     "VN17": ("libJit_fx3_vnroff_putback.so", "0349caab6fa0651e1ea3f0bbd8443092bdc8122bdc33f41911ed66177553bfc2", "put back vnroff_fx3_v1 (FX3/FX3A: restore stock CamNrv & IsCamNrsDisabled; OFFLINE-EMULATED ONLY)"),
+    # RT16/RT17: og-remaintime-300m (FX3 7.02 libmpr.so, 100 B cave @ 0x2e1930 + 1 bl @ 0x12a1f4, DT_NEEDED=[]; never pair w/ --rate100; OFFLINE-EMULATED ONLY).
+    "RT16": ("libJit_fx3_rt300_apply.so", "f1df2d8c8ec32667d1e708a2cb64fde2f2a121e731d36850b1c8d1b12705a92b", "apply og_rt300_fx3_v1 (FX3 7.02: CalcRecordableTime 300 Mbps fix; 11 tier_300M profiles; never pair w/ --rate100; OFFLINE-EMULATED ONLY)"),
+    "RT17": ("libJit_fx3_rt300_putback.so", "dba3a6b30bebccec1462d8231db6872a67e0093fe75cdde9558608359e40e922", "put back og_rt300_fx3_v1 (FX3 7.02: restore stock CalcRecordableTime call in libmpr.so; OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200, "u": 7400, "v": 7500}[k[0]] + int(k[1:]) for k in WRITE_STEPS if k[1:].isdigit()})
-LEVELS.update({"DC16": 8216, "DC17": 8217, "DC26": 8226, "DC27": 8227, "DP16": 8316, "DP17": 8317, "VN16": 8416, "VN17": 8417})
-STEP_LEVEL_NUM = {"DC16": "8216", "DC17": "8217", "DC26": "8226", "DC27": "8227", "DP16": "8316", "DP17": "8317", "VN16": "8416", "VN17": "8417"}
+LEVELS.update({"DC16": 8216, "DC17": 8217, "DC26": 8226, "DC27": 8227, "DP16": 8316, "DP17": 8317, "VN16": 8416, "VN17": 8417, "RT16": 8516, "RT17": 8517})
+STEP_LEVEL_NUM = {"DC16": "8216", "DC17": "8217", "DC26": "8226", "DC27": "8227", "DP16": "8316", "DP17": "8317", "VN16": "8416", "VN17": "8417", "RT16": "8516", "RT17": "8517"}
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
