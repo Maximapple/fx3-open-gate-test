@@ -121,7 +121,12 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "awbprio-88": ("x16",), "awbprio-88-putback": ("x17",),
          # LUT Custom Keys unlock (8 flag bytes in appFw.so, Still=0; distinct FX3 7.02 vs FX3A 2.02 helpers; OFFLINE-EMULATED ONLY)
          "lut-custom-keys": ("u16",), "lut-custom-keys-putback": ("u17",),
-         "lut-custom-keys-fx3a": ("v16",), "lut-custom-keys-fx3a-putback": ("v17",)}
+         "lut-custom-keys-fx3a": ("v16",), "lut-custom-keys-fx3a-putback": ("v17",),
+         # Wave 24A opt-in parity (OFFLINE-EMULATED ONLY; histogram-level-overlay is NO_PATH on FX3/FX3A)
+         "lcd-display-cal": ("DC16",), "lcd-display-cal-putback": ("DC17",),
+         "lcd-display-cal-fx3a": ("DC26",), "lcd-display-cal-fx3a-putback": ("DC27",),
+         "desqueeze-photo-protect": ("DP16",), "desqueeze-photo-protect-putback": ("DP17",),
+         "video-nr-off": ("VN16",), "video-nr-off-putback": ("VN17",)}
 
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
@@ -130,6 +135,7 @@ HFR_STATES = ("hfr-probe", "hfr-check", "hfr-fallback", "hfr-fallback-putback")
 GYRO120_STATES = ("gyro-120p", "gyro-120p-putback")
 AWBPRIO_STATES = ("awbprio", "awbprio-putback", "awbprio-88", "awbprio-88-putback")
 LUTCK_STATES = ("lut-custom-keys", "lut-custom-keys-putback", "lut-custom-keys-fx3a", "lut-custom-keys-fx3a-putback")
+W24A_STATES = ("lcd-display-cal", "lcd-display-cal-putback", "lcd-display-cal-fx3a", "lcd-display-cal-fx3a-putback", "desqueeze-photo-protect", "desqueeze-photo-protect-putback", "video-nr-off", "video-nr-off-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -467,7 +473,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES and not a.og60    # XAVC S-I 4K: omitted under --og60 (S-I at 50p/60p froze a PAL FX3); otherwise last on apply, first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "hfr-fallback", "gyro-120p", "awbprio", "awbprio-88", "lut-custom-keys", "lut-custom-keys-fx3a")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "hfr-fallback", "gyro-120p", "awbprio", "awbprio-88", "lut-custom-keys", "lut-custom-keys-fx3a", "lcd-display-cal", "lcd-display-cal-fx3a", "desqueeze-photo-protect", "video-nr-off")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -513,7 +519,7 @@ def main():
         say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
     chk = last_check()
-    if a.replug and applying and a.what not in ("gyro-120p", "awbprio", "awbprio-88", "lut-custom-keys", "lut-custom-keys-fx3a") and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
+    if a.replug and applying and a.what not in ("gyro-120p", "awbprio", "awbprio-88", "lut-custom-keys", "lut-custom-keys-fx3a", "lcd-display-cal", "lcd-display-cal-fx3a", "desqueeze-photo-protect", "video-nr-off") and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
@@ -554,6 +560,10 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
+    elif a.what in W24A_STATES:
+        say("OPT-IN PARITY STEP (%s): OFFLINE-EMULATED ONLY — not yet tested on physical hardware." % a.what)
+        if "desqueeze-photo-protect" in a.what:
+            say("  Note: lcd32dsq_fx3_v1 guards overlap 0x1df6b0..0x1df6bf / 0x1df6f0..0x1df6ff (0 write overlap; apply lcd32dsq first if combining).")
     elif a.what in LUTCK_STATES:
         say("LUT CUSTOM KEYS UNLOCK (lutck_fx3_v1 / lutck_fx3a_v1, 0x45a/0x16f): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
         say("  8 flag bytes in appFw.so PT_LOAD[0] RX (zero code slots, Still=0). Caveat: unverified on HW whether stock User-LUT bodies use these IDs or a separate LUT key path.")

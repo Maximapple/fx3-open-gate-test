@@ -1,0 +1,65 @@
+{
+  "design": "dsqpp_fx3_v1",
+  "feature": "dsqpp",
+  "module": "desqueeze_photo_protect",
+  "model": "ILME-FX3",
+  "firmware": "7.02",
+  "artifact": "cpapp-b.bin",
+  "artifact_sha256": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba",
+  "space": "cp",
+  "ram_only": true,
+  "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+  "note": "Conflicts with lcd32dsq_fx3_v1 guards at 0x1df6b0..0x1df6bf and 0x1df6f0..0x1df6ff (0 write overlap; apply lcd32dsq before desqueeze-photo-protect if combining).",
+  "guards": [
+    {
+      "addr": "0x1df6b2",
+      "bytes": "020b1332"
+    },
+    {
+      "addr": "0x1df6b6",
+      "bytes": "022e22d0052e15d140f2a32a4ff4d06526e0022e1dd0052e0cd14ff02d0a80251ee0022e19d0052e04d14ff0e10a4ff4307515e0"
+    },
+    {
+      "addr": "0x1df6ea",
+      "bytes": "0020a8f80000a8f80200200ca8f80440a8f80600"
+    }
+  ],
+  "writes": [
+    {
+      "addr": "0x1df6b2",
+      "old": "020b1332",
+      "new": "02020202"
+    },
+    {
+      "addr": "0x1df6b6",
+      "old": "022e22d0052e15d140f2a32a4ff4d06526e0022e1dd0052e0cd14ff02d0a80251ee0022e19d0052e04d14ff0e10a4ff4307515e0",
+      "new": "022e13d0052e15d1022829d804d040b14ff02d0a802523e04ff0e10a4ff430751ee040f2a32a4ff4d06519e0022817d813d007e0"
+    },
+    {
+      "addr": "0x1df6ea",
+      "old": "0020a8f80000a8f80200200ca8f80440a8f80600",
+      "new": "21463346bde80007bde8f04000f04db808b104e0"
+    }
+  ],
+  "libs": {
+    "apply": {
+      "step": "DP16",
+      "level": 8316,
+      "file": "libJit_fx3_dsqpp_apply.so",
+      "bytes": 9408,
+      "sha256": "c5cf8e7100805063f4f41a2e62bdfdc233eed2d3f6b1bcf4a8a5e9d666554c75"
+    },
+    "putback": {
+      "step": "DP17",
+      "level": 8317,
+      "file": "libJit_fx3_dsqpp_putback.so",
+      "bytes": 9024,
+      "sha256": "fc179f38deb37a6d3152fd52d354ac8192ce5802de4657fb9d4a14f9f2f96a03"
+    }
+  },
+  "header": "expected_patchset_dsqpp_fx3_v1.h",
+  "func_check": "76 B decoded cleanly into 30 Thumb-2 insns",
+  "conflicts_with": [
+    "Conflicts with lcd32dsq_fx3_v1 guards at 0x1df6b0..0x1df6bf and 0x1df6f0..0x1df6ff (0 write overlap; apply lcd32dsq before desqueeze-photo-protect if combining)."
+  ]
+}

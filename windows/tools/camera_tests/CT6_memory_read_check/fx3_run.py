@@ -171,9 +171,23 @@ WRITE_STEPS = {
     "u17": ("libJit_fx3_lutck_putback.so", "cb2d52ef0303eace01cb048e2d82ce044844297a11fdbf937a1816533c772196", "put back lutck_fx3_v1 (FX3 7.02: restore stock Custom Key LUT flags; OFFLINE-EMULATED ONLY)"),
     "v16": ("libJit_fx3a_lutck_apply.so", "7d8993a21ca5852d7f57e297430be392e508a67226cbc6d75e3493ea334bfff3", "apply lutck_fx3a_v1 (FX3A 2.02: Display LUT Switch 0x45a + Select LUT 0x16f; Still=0; OFFLINE-EMULATED ONLY)"),
     "v17": ("libJit_fx3a_lutck_putback.so", "6d287706aa1bb379165320b36647e40ff26b5e45c5da27c78d06b664a54c092e", "put back lutck_fx3a_v1 (FX3A 2.02: restore stock Custom Key LUT flags; OFFLINE-EMULATED ONLY)"),
+    # DC16/DC17 (FX3 7.02) and DC26/DC27 (FX3A 2.02): LCD display color calibration (132B Thumb-2 stub, warm-d65, LCD r4==0 / EVF stock, 0 flash writes; OFFLINE-EMULATED ONLY).
+    "DC16": ("libJit_fx3_dcal_apply.so", "fe8818e5ec25839d5abb50f0ad4e0344f202020f80a0f6d894111ed2f578e9ac", "apply dcal_warm_fx3_v1 (FX3 7.02: LCD warm-d65 132B stub, EVF stock; OFFLINE-EMULATED ONLY)"),
+    "DC17": ("libJit_fx3_dcal_putback.so", "2e843c287ad6dd346be1d0e41f0ddf5c11f42ebc49f1e5c7c50ce393c54b0b9e", "put back dcal_warm_fx3_v1 (FX3 7.02: restore stock VPH hooks & cave; OFFLINE-EMULATED ONLY)"),
+    "DC26": ("libJit_fx3a_dcal_apply.so", "07037e1df5aff78bcbdd34db8cab43215048452729f28b9798ba0ffc456ab5b1", "apply dcal_warm_fx3a_v1 (FX3A 2.02: LCD warm-d65 132B stub, EVF stock; OFFLINE-EMULATED ONLY)"),
+    "DC27": ("libJit_fx3a_dcal_putback.so", "44eb2fed0d9082b6f32519d5945c711557d97ad51f59a8d6fd928a3677eb05f2", "put back dcal_warm_fx3a_v1 (FX3A 2.02: restore stock VPH hooks & cave; OFFLINE-EMULATED ONLY)"),
+    # DP16/DP17: De-squeeze photo-mode aspect protection dsqpp_fx3_v1 (76B in-place cpapp-b.bin, shared FX3/FX3A, 0 caves; OFFLINE-EMULATED ONLY).
+    # Note: conflicts with lcd32dsq_fx3_v1 guards at 0x1df6b0..0x1df6bf and 0x1df6f0..0x1df6ff (0 write overlap; apply lcd32dsq first if combining).
+    "DP16": ("libJit_fx3_dsqpp_apply.so", "c5cf8e7100805063f4f41a2e62bdfdc233eed2d3f6b1bcf4a8a5e9d666554c75", "apply dsqpp_fx3_v1 (FX3/FX3A: de-squeeze photo-mode aspect protection, 76B in-place; OFFLINE-EMULATED ONLY)"),
+    "DP17": ("libJit_fx3_dsqpp_putback.so", "fc179f38deb37a6d3152fd52d354ac8192ce5802de4657fb9d4a14f9f2f96a03", "put back dsqpp_fx3_v1 (FX3/FX3A: restore stock DSQ_CALC; OFFLINE-EMULATED ONLY)"),
+    # VN16/VN17: Video NR Off (Temporal+Spatial) vnroff_fx3_v1 (3B in-place cpapp-b.bin, shared FX3/FX3A, 0 caves, 0 overlap vs nrsoff/nrvoff; OFFLINE-EMULATED ONLY).
+    "VN16": ("libJit_fx3_vnroff_apply.so", "8718dbb89d1b4e05cd327cf42a1e70e4fa8d940f12c6eb7c6ed7a2134de3e33c", "apply vnroff_fx3_v1 (FX3/FX3A: Video NR Off Temporal+Spatial, 3B in-place; OFFLINE-EMULATED ONLY)"),
+    "VN17": ("libJit_fx3_vnroff_putback.so", "0349caab6fa0651e1ea3f0bbd8443092bdc8122bdc33f41911ed66177553bfc2", "put back vnroff_fx3_v1 (FX3/FX3A: restore stock CamNrv & IsCamNrsDisabled; OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200, "u": 7400, "v": 7500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200, "u": 7400, "v": 7500}[k[0]] + int(k[1:]) for k in WRITE_STEPS if k[1:].isdigit()})
+LEVELS.update({"DC16": 8216, "DC17": 8217, "DC26": 8226, "DC27": 8227, "DP16": 8316, "DP17": 8317, "VN16": 8416, "VN17": 8417})
+STEP_LEVEL_NUM = {"DC16": "8216", "DC17": "8217", "DC26": "8226", "DC27": "8227", "DP16": "8316", "DP17": "8317", "VN16": "8416", "VN17": "8417"}
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
@@ -214,7 +228,7 @@ def write_result(data):
     outcome = (("CHECK " + verdict.split("verdict: ", 1)[1].split(":")[0]) if verdict else "UNDO INCOMPLETE" if pick("!! UNDO INCOMPLETE") or pick("UNDO INCOMPLETE") else "DONE" if pick("DONE: ") else "NOTHING TO DO" if pick("NOTHING TO DO") else
                "NOT DONE (everything put back)" if pick("NOT DONE: ") else "NOTHING WRITTEN" if any("nothing is written" in ln for ln in lines) else "UNKNOWN")
     problems = [ln for ln in lines if ln.startswith("!!")]
-    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % WHICH[1:]),
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "header_ok": lines[0].startswith("readcheck 1 level %s" % STEP_LEVEL_NUM.get(WHICH, WHICH[1:])),
             "euid": "see the result", "sections": [ln for ln in lines if ln.startswith("== ")], "problems": len(problems),
             "complete": any(ln.startswith("== done") for ln in lines[-3:]),
             "s3": {"step": WHICH, "what": WRITE_STEPS[WHICH][2], "outcome": outcome, "ok": outcome in ("DONE", "NOTHING TO DO", "CHECK READY", "CHECK APPLIED"),
@@ -453,7 +467,7 @@ def known_answer(session, camera):
 def run_helper(data):
     """What loading the uploaded bytes gives on a model FX3: the real AArch64 code in Unicorn if it is installed, else a canned text."""
     if WHICH in WRITE_STEPS:                        # the write libraries are emulated by helper_fx3/emu_fx3_write.py; here only the session flow is simulated
-        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (WHICH[1:], WHICH[1:])
+        text = "readcheck 1 level %s\neuid 0\n== level %s\nDONE: every site holds the target bytes (canned)\n== done, bytes written before this line: 0\n" % (STEP_LEVEL_NUM.get(WHICH, WHICH[1:]), STEP_LEVEL_NUM.get(WHICH, WHICH[1:]))
         return text.encode(), "canned"
     try:
         import emu_fx3

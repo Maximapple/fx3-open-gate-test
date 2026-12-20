@@ -1,0 +1,75 @@
+{
+  "design": "dcal_warm_fx3_v1",
+  "feature": "dcal",
+  "module": "lcd_dcal_warm_d65",
+  "model": "ILME-FX3",
+  "firmware": "7.02",
+  "artifact": "cpapp-b.bin",
+  "artifact_sha256": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba",
+  "space": "cp",
+  "ram_only": true,
+  "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+  "note": "dcal (lcd_dcal_warm_d65) OFFLINE-EMULATED ONLY",
+  "guards": [
+    {
+      "addr": "0xacac40",
+      "bytes": "00000000000000000000000000000000"
+    },
+    {
+      "addr": "0xacacbc",
+      "bytes": "0000000000000000"
+    },
+    {
+      "addr": "0xa7d9ce",
+      "bytes": "05f0c4fa"
+    },
+    {
+      "addr": "0x493acc",
+      "bytes": "eff16ef2"
+    },
+    {
+      "addr": "0x493adc",
+      "bytes": "eff1e6f2"
+    }
+  ],
+  "writes": [
+    {
+      "addr": "0xacac40",
+      "old": "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "new": "0cb1b8f78ab97fb518a46b460326186814f8015b68434030a0f3c81001c3013ef5d10fbcb8f779f970bd04b910a0b8f79db90cb1b8f71aba70b5cab00ba4e58a6a46932340f2005630f8024b6c4304f50074a40ab44288bf344622f8024b013bf2d16846b8f702fa4ab070bd858078000002000000000000000200000000000000020004"
+    },
+    {
+      "addr": "0xa7d9ce",
+      "old": "05f0c4fa",
+      "new": "4df037f9"
+    },
+    {
+      "addr": "0x493acc",
+      "old": "eff16ef2",
+      "new": "37f2cdf0"
+    },
+    {
+      "addr": "0x493adc",
+      "old": "eff1e6f2",
+      "new": "37f2c9f0"
+    }
+  ],
+  "libs": {
+    "apply": {
+      "step": "DC16",
+      "level": 8216,
+      "file": "libJit_fx3_dcal_apply.so",
+      "bytes": 9984,
+      "sha256": "fe8818e5ec25839d5abb50f0ad4e0344f202020f80a0f6d894111ed2f578e9ac"
+    },
+    "putback": {
+      "step": "DC17",
+      "level": 8217,
+      "file": "libJit_fx3_dcal_putback.so",
+      "bytes": 10312,
+      "sha256": "2e843c287ad6dd346be1d0e41f0ddf5c11f42ebc49f1e5c7c50ce393c54b0b9e"
+    }
+  },
+  "header": "expected_patchset_dcal_warm_fx3_v1.h",
+  "func_check": "EVF=(100, 100, 100) LCD=(104, 100, 94) vph_gain=0xa82f5a"
+}

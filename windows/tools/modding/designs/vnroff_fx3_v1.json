@@ -1,0 +1,53 @@
+{
+  "design": "vnroff_fx3_v1",
+  "feature": "vnroff",
+  "module": "video_nr_off",
+  "model": "ILME-FX3",
+  "firmware": "7.02",
+  "artifact": "cpapp-b.bin",
+  "artifact_sha256": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba",
+  "space": "cp",
+  "ram_only": true,
+  "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+  "note": "vnroff (video_nr_off) OFFLINE-EMULATED ONLY",
+  "guards": [
+    {
+      "addr": "0x6a9352",
+      "bytes": "06e0002313604df6400290f8240088500120c1f810097047"
+    },
+    {
+      "addr": "0x323b00",
+      "bytes": "1bf80010032980f00781c80700f0088100205421"
+    }
+  ],
+  "writes": [
+    {
+      "addr": "0x6a9360",
+      "old": "88",
+      "new": "8b"
+    },
+    {
+      "addr": "0x323b0a",
+      "old": "c807",
+      "new": "0120"
+    }
+  ],
+  "libs": {
+    "apply": {
+      "step": "VN16",
+      "level": 8416,
+      "file": "libJit_fx3_vnroff_apply.so",
+      "bytes": 8688,
+      "sha256": "8718dbb89d1b4e05cd327cf42a1e70e4fa8d940f12c6eb7c6ed7a2134de3e33c"
+    },
+    "putback": {
+      "step": "VN17",
+      "level": 8417,
+      "file": "libJit_fx3_vnroff_putback.so",
+      "bytes": 8368,
+      "sha256": "0349caab6fa0651e1ea3f0bbd8443092bdc8122bdc33f41911ed66177553bfc2"
+    }
+  },
+  "header": "expected_patchset_vnroff_fx3_v1.h",
+  "func_check": "0x6a9360: 'str r0, [r1, r2]' -> 'str r3, [r1, r2]'; 0x323b0a: 'lsls r0, r1, #0x1f' -> 'movs r0, #1'"
+}
