@@ -10,6 +10,8 @@ so the full ELF emulation runs offline without needing an extracted av-cam.bin o
 extracted av-cam.bin / cpapp-b.bin is available (via FX3_AVCAM_PATH / FX3_CPAPP_PATH or default paths),
 full binary SHA-256 and ARMv7-Thumb cpapp-b layout checks are run as well.
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import os

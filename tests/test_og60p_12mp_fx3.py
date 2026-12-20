@@ -110,9 +110,9 @@ class Fx3Og60WiringTests(unittest.TestCase):
         self.assertEqual(_plan("hs422")[1], ["Z19"])
         self.assertEqual(_plan("hs422-putback")[1], ["Z20"])
         rc, steps, out = _plan("apply", "--og60", "--hs422")
-        self.assertEqual((rc, steps), (0, ["check", "L5", "L16", "L19", "Y19", "Z19", "S16", "I19"]), out)
+        self.assertEqual((rc, steps), (0, ["check", "L5", "L16", "L19", "Y19", "Z19", "S16"]), out)
         rc, steps, out = _plan("putback", "--og60", "--hs422")
-        self.assertEqual((rc, steps), (0, ["I20", "S17", "Z20", "Y20", "L20", "L17", "L6"]), out)
+        self.assertEqual((rc, steps), (0, ["S17", "Z20", "Y20", "L20", "L17", "L6"]), out)
         rc, steps, out = _plan("apply")
         self.assertEqual((rc, steps), (0, ["check", "L5", "L16", "L19", "S16", "I19"]), out)
 

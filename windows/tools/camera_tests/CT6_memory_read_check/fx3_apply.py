@@ -456,7 +456,7 @@ def main():
         steps = tuple(out_steps)
     if state and with_screen:
         steps = steps + STEPS["screen"] if a.what in APPLIES else STEPS["screen-putback"] + steps
-    with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
+    with_si = not a.no_si and a.what in SI_STATES and not a.og60    # XAVC S-I 4K: omitted under --og60 (S-I at 50p/60p froze a PAL FX3); otherwise last on apply, first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
     applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "hfr-fallback", "gyro-120p")
@@ -513,6 +513,12 @@ def main():
         say("This is READ-ONLY (zero memory writes).")
     else:
         say("This WRITES into the running camera's memory (not its firmware, not its settings).")
+    if a.what in ("og60", "og60-putback", "hs422", "hs422-putback") or a.og60 or a.hs422:
+        say("12MP 3840x2560 59.94p/50p OPEN GATE (Y19/Y20, Z19/Z20): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
+        if a.what in ("hs422", "hs422-putback"):
+            say("  hs422 (Z19/Z20) bumps encoder LD memory (0x474 -> 0x486); requires og60 (Y19) to be applied for 59.94p/50p.")
+        if a.og60:
+            say("  SAFETY: XAVC S-I 4K (I19/I20) is automatically excluded under --og60 (XAVC S-I at 50p/60p froze a PAL FX3).")
     if a.what in HFR_STATES:
         say("HFR 50p/60p/120p 16:9 AUTO-FALLBACK (hfr_fallback_fx3_v3, contrib/fx3/hfr_fallback): OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE.")
         say("  Run hfr-probe first to confirm live *(uint16_t*)0x127b520 values before applying. Supports 23.98p/24p/25p/29.97p 3:2 open gate (with L5/L19/I19)")
@@ -543,7 +549,7 @@ def main():
     elif a.what in GYRO120_STATES:
         say("4K 100p/120p Gyroflow metadata (gyro120_fx3_v1, FX3 7.02 & FX3A 2.02): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
         say("  Relaxes only the SD card fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus (per-frame rtmd grows 0xc00 -> 0x2c00; slow SD cards may hit write stalls).")
-    elif a.what in DDX_STATES or a.what in HFR_STATES:
+    elif a.what in DDX_STATES or a.what in HFR_STATES or a.what in ("og60", "og60-putback", "hs422", "hs422-putback"):
         pass
     elif applying:
         say("The first kit ran on an FX3 (2026-11-24): open gate recorded and the screen showed 3:2. New since then and not run yet: step L19")

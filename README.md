@@ -267,3 +267,16 @@ Every stop prints a reason and "Nothing was sent" or what was sent. Please send 
 - `PORT_NOTES.md`: how the A7S III kit maps onto the FX3, what was checked and how, and what is not known.
 
 Built on [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) (vendored under `windows/tools/third_party`, MIT licence).
+
+## Additional RAM-Only Features (Wave 11–13)
+
+> **Status: `OFFLINE-EMULATED ONLY — not yet tested on physical hardware.`**
+
+All features below are strictly RAM-only (zero flash/NVRAM writes; a 10-second cold boot battery pull returns the camera to stock):
+
+- **12MP 3840x2560 59.94p/50p Open Gate (`og60` / `hs422`, `Y19`/`Y20`, `Z19`/`Z20`):** `fx3_apply.py og60` / `og60-putback`, `hs422` / `hs422-putback`, or `apply --og60 [--hs422]`. XAVC S-I 4K (`I19`/`I20`) is automatically excluded under `--og60` (S-I at 50p/60p froze a PAL FX3).
+- **HFR 50p/60p/120p 16:9 Auto-Fallback (`hfr_fallback_fx3_v3`, FX3 7.02 & FX3A 2.02):** `fx3_apply.py hfr-probe` / `hfr-check` / `hfr-fallback` / `hfr-fallback-putback`. See [`contrib/fx3/hfr_fallback/README.md`](contrib/fx3/hfr_fallback/README.md).
+- **4K 100p/120p Gyroflow Metadata (`gyro120_fx3_v1`, `W19`/`W20`, FX3 7.02 & FX3A 2.02):** `fx3_apply.py gyro-120p` / `gyro-120p-putback` (or `--gyro-120p`).
+- **Full-Frame H.265 (HEVC) 4K 29.97p (`ntsc30_hevc_fx3_v1` / `fx3a_v1`):** standalone apply/putback `.so`. See [`windows/tools/modding/ntsc30_hevc/README.md`](windows/tools/modding/ntsc30_hevc/README.md) and [`fx3a/README.md`](windows/tools/modding/ntsc30_hevc/fx3a/README.md).
+- **USB-C 3.0 SSD Slot-2 Redirection (FX3 7.02 & FX3A 2.02):** See [`windows/tools/camera_tests/CT6_memory_read_check/usb_ssd_ram/README.md`](windows/tools/camera_tests/CT6_memory_read_check/usb_ssd_ram/README.md).
+- **Worldwide 5 GHz Wi-Fi Unlock (`QCA6174A`, FX3 7.02):** standalone `libJit_fx3_wifi5ghz_{apply,putback}.so`. See [`contrib/fx3-7.02-wifi-5ghz/README.md`](contrib/fx3-7.02-wifi-5ghz/README.md).
