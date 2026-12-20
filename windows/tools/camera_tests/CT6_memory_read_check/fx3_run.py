@@ -139,9 +139,21 @@ WRITE_STEPS = {
     "a17": ("libJit_fx3_a17.so", "aba04d0b63625843460022289353550cd9c579d859791c8a3b0746db9f490178", "put back ddxbase_fx3_v1 step 2 (zero 39 cave words at 0xacaf40..0xacafdc)"),
     "b16": ("libJit_fx3_b16.so", "f891244c302d1003644e9ad396272cf0cd3bccf57e9f6e8ae65287962c591476", "apply ddxbase_fx3_v1 step 2 (1 single atomic commit word at 0x79655c)"),
     "b17": ("libJit_fx3_b17.so", "ed58d100b977e0eca7bb09368be867f3f1c21ffd40844fd9a1a74260215d65b2", "put back ddxbase_fx3_v1 step 1 (1 single atomic commit word at 0x79655c back to stock)"),
+    # hfr_fallback_fx3_v3 (contrib/fx3/hfr_fallback): seamless 24p/25p/29.97p 3:2 open gate + 50p/60p/120p 16:9 auto-fallback (OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE).
+    # h15 = read-only probe_127b520 + cpapp check; h16/h17 = cpapp cave (0xacae10, 68 words); k16/k17 = 4 atomic 4B-aligned cpapp branch commits
+    # (CP-size3 0x41c20c w/ [r6,#0x68] Fr + col gate, CP-lcdfill 0x1df484, CP-25p30p-mode 0x407d74, CP-50p60p-mode 0x9d0fe0; live-view picture ratio stays stock);
+    # h36/h37/h38 = libmpr.so check/apply/putback (.rela.dyn cave 0x6eb10, FrameRate<=3 S&Q-gated comb1/2, clip-info 0xd51c4, l2-mp4, post-SetVideoFrame NRT XML 0x25027c, L2-lvl-avc).
+    "h15": ("libJit_fx3_h15.so", "94340c2e5b9da40de9aa4c7947178ddc5562954f6d9853deda31f20d8b5c587e", "probe (read-only) 0x127b520 + check cpapp-b.bin guards/sites for hfr_fallback_fx3_v3; zero writes"),
+    "h16": ("libJit_fx3_h16.so", "16f592a2eb3ee08697f47001f11de6e2d1575d447c09186c063546bf34979499", "apply hfr_fallback_fx3_v3 step 1: dead Thumb-2 cave at 0xacae10 in cpapp-b.bin (68 words)"),
+    "h17": ("libJit_fx3_h17.so", "28cf0c664c887c7218f1246e9a822134f596993ae1a20e46b9b1e9e6b64fcc6e", "put back hfr_fallback_fx3_v3 step 2: zero cpapp-b.bin cave at 0xacae10 (68 words)"),
+    "k16": ("libJit_fx3_hfrk16.so", "0972b84b0f31103f7c91680497a00c2d902df372b0d6be8dd26adc6eed9bbddc", "apply hfr_fallback_fx3_v3 step 2: 4 atomic 4B-aligned cpapp-b.bin hooks (size3 0x41c20c, lcdfill 0x1df484, 25p30p 0x407d74, 50p60p 0x9d0fe0)"),
+    "k17": ("libJit_fx3_hfrk17.so", "0dc98fd7844a63c9e7b9b350f9135eebc14d304b374e6d55c400061bf83da0d3", "put back hfr_fallback_fx3_v3 step 1: restore 4 atomic cpapp-b.bin hooks to stock"),
+    "h36": ("libJit_fx3_h36.so", "3087b595d27c51d921f08779e4f7f4602bcc02b570f1fc163c8e8c424a9c41d4", "check (read-only) hfr_fallback_fx3_v3 libmpr.so: 17 guards and 33 sites; zero writes"),
+    "h37": ("libJit_fx3_h37.so", "60ee1b16d6a6cfb0c76d0acaa82ac5bbd3fcca1c7238bec5347b2454abeb3320", "apply hfr_fallback_fx3_v3 libmpr.so (cave 0x6eb10 + L2-lvl-avc + S&Q-norm + comb1/2 + clip-info 0xd51c4 + l2-mp4 + post-SetVideoFrame NRT XML 0x25027c)"),
+    "h38": ("libJit_fx3_h38.so", "2b18ff743303c3367a2be4657ad897c7752796e75fa382b115efd3195746fb09", "put back hfr_fallback_fx3_v3 libmpr.so (hooks FIRST in reverse order, cave LAST)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
