@@ -83,6 +83,11 @@ for P in "V nrvoff" "Y nrsoff" "U lim28off" "Z nrslim28off"; do
     "${CC[@]}" -DLEVEL=$L "-DWORDS_H=\"expected_words_$2_fx3_v1.h\"" readcheck.c "$SEN" -o "$H/libJit_fx3_$1$L.so"
   done
 done
+# Y19 / Y20 (ogfile2560_60p_fx3_v1) and Z19 / Z20 (encmem_fx3_v1): 3840x2560 59.94p / 50p (OFFLINE-EMULATED ONLY - not yet tested on physical hardware).
+for L in 19 20; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile2560_60p_fx3_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx3_Y$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_encmem_fx3_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx3_Z$L.so"
+done
 fi
 # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1): read-only check (b15), cave (a16/a17), single atomic commit word (b16/b17).
 "${CC[@]}" -Wno-unused-function -Wno-unused-const-variable -Wno-unused-variable -DDUMP=0 \
@@ -110,5 +115,5 @@ if [ "${1:-}" = "--only-ddxbase" ]; then
   for N in b15 a16 a17 b16 b17; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 else
   for L in 5 6 16 17 19 20; do echo "$(hash_file libJit_fx3_L$L.so) $(wc -c < libJit_fx3_L$L.so | tr -d ' ') level $L"; done
-  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 h15 h16 h17 hfrk16 hfrk17 h36 h37 h38; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
+  for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 V16 V17 Y16 Y17 U16 U17 Z16 Z17 b15 a16 a17 b16 b17 h15 h16 h17 hfrk16 hfrk17 h36 h37 h38 Y19 Y20 Z19 Z20; do echo "$(hash_file libJit_fx3_$N.so) $(wc -c < libJit_fx3_$N.so | tr -d ' ') step $N"; done
 fi

@@ -151,6 +151,12 @@ WRITE_STEPS = {
     "h36": ("libJit_fx3_h36.so", "3087b595d27c51d921f08779e4f7f4602bcc02b570f1fc163c8e8c424a9c41d4", "check (read-only) hfr_fallback_fx3_v3 libmpr.so: 17 guards and 33 sites; zero writes"),
     "h37": ("libJit_fx3_h37.so", "60ee1b16d6a6cfb0c76d0acaa82ac5bbd3fcca1c7238bec5347b2454abeb3320", "apply hfr_fallback_fx3_v3 libmpr.so (cave 0x6eb10 + L2-lvl-avc + S&Q-norm + comb1/2 + clip-info 0xd51c4 + l2-mp4 + post-SetVideoFrame NRT XML 0x25027c)"),
     "h38": ("libJit_fx3_h38.so", "2b18ff743303c3367a2be4657ad897c7752796e75fa382b115efd3195746fb09", "put back hfr_fallback_fx3_v3 libmpr.so (hooks FIRST in reverse order, cave LAST)"),
+    # 12MP 3840x2560 59.94p / 50p open gate (OFFLINE-EMULATED ONLY - not yet tested on physical hardware; FX3 7.02 and FX3A 2.02).
+    # Layered on L19 (ogfile2560_hs_s_fx3_v3) + L5 (ogsq_fx3_v2, which already drives 0x820 at 59.94 / 50 fps under 1/72 MHz timing).
+    "Y19": ("libJit_fx3_Y19.so", "be116dffb8c9dfa015dbef625b828a628cadc78ae11d0c08b219f3cb09523ae8", "apply 3840x2560 59.94p/50p descriptors and profiles ogfile2560_60p_fx3_v1 (90 av-cam.bin sites, on L19; OFFLINE-EMULATED ONLY)"),
+    "Y20": ("libJit_fx3_Y20.so", "bfb7196d36d1cf0de6d04d7ec014f17309f298d0a9d8ffa0a343bf3598274fd4", "put back ogfile2560_60p_fx3_v1 (OFFLINE-EMULATED ONLY)"),
+    "Z19": ("libJit_fx3_Z19.so", "b55cfe067f2b3e10b69f913c7d5f6c0f33b2bd1925cbb434a57c83b800583a70", "apply encoder LD memory bump encmem_fx3_v1 (unit_table row 3 LD 0x474 -> 0x486, 100.8 MB; OFFLINE-EMULATED ONLY)"),
+    "Z20": ("libJit_fx3_Z20.so", "ca3155a2b2a3db057de29338a307005b003c5f1ca0067e612eba9ab1f29e0752", "put back encmem_fx3_v1 (OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
 LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})

@@ -110,7 +110,10 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          # HFR 50p/60p/120p 16:9 auto-fallback (hfr_fallback_fx3_v3; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE; run hfr-probe first)
          "hfr-probe": ("h15",), "hfr-check": ("h15", "h36"),
          "hfr-fallback": ("h15", "h36", "h16", "k16", "h37"), "hfr-fallback-putback": ("h38", "k17", "h17"),
-         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17")}
+         "nr-off": ("V16", "Y16"), "nr-putback": ("Y17", "V17"),
+         # 12MP 3840x2560 59.94p / 50p open gate (OFFLINE-EMULATED ONLY - not yet tested on physical hardware; layered on L5 + L19)
+         "og60": ("Y19", "Z19"), "og60-putback": ("Z20", "Y20"),
+         "hs422": ("Z19",), "hs422-putback": ("Z20",)}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
@@ -395,6 +398,8 @@ def main():
     ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the first kit's encoder step (N19), whose MP4 headers keep saying 3840x2160")
     ap.add_argument("--only-24p", action="store_true", help="with apply: the earlier sensor step (O5: 24p only, NTSC only; the one that ran on FX3s) for L5")
+    ap.add_argument("--og60", action="store_true", help="with apply or putback: add 3840x2560 59.94p/50p descriptors (Y19/Y20; OFFLINE-EMULATED ONLY)")
+    ap.add_argument("--hs422", action="store_true", help="with apply/putback --og60: add encoder LD memory bump 0x474 -> 0x486 (Z19/Z20; OFFLINE-EMULATED ONLY)")
     ap.add_argument("--rate300", action="store_true", help="with apply4224 or putback4224: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
     ap.add_argument("--nr-off", action="store_true", help="disable temporal 3DNR (V16/V17) and spatial NR (Y16/Y17) in video")
     ap.add_argument("--nrv-off", action="store_true", help="disable temporal 3DNR (V16/V17) in video")
@@ -421,6 +426,12 @@ def main():
     any_nr = a.nr_off or a.nrv_off or a.nrs_off or a.lim28_off
     if any_nr and a.what in ("ddxbase-check", "hfr-probe", "hfr-check"):
         raise SystemExit("%s is read-only; NR flags apply to write forms only. Nothing was sent." % a.what)
+    if a.og60 and a.what not in ("apply", "putback"):
+        raise SystemExit("--og60 goes with apply or putback (or run og60 / og60-putback standalone). Nothing was sent.")
+    if a.hs422 and not (a.og60 and a.what in ("apply", "putback")):
+        raise SystemExit("--hs422 goes with apply/putback --og60 (or run hs422 / hs422-putback standalone). Nothing was sent.")
+    if a.only_24p and a.og60:
+        raise SystemExit("--only-24p uses O5 (0x8c0 only) and cannot drive 59.94p/50p (0x820). Nothing was sent.")
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
@@ -428,6 +439,16 @@ def main():
     if a.only_24p:
         steps = tuple("O5" if k == "L5" else k for k in steps)
     with_screen = state and not a.no_screen
+    if a.og60:
+        extra = ("Y19", "Z19") if (a.hs422 and a.what == "apply") else ("Y19",) if a.what == "apply" else ("Z20", "Y20") if a.hs422 else ("Y20",)
+        out_steps = []
+        for k in steps:
+            if a.what == "putback" and k == "L20":
+                out_steps.extend(extra)
+            out_steps.append(k)
+            if a.what == "apply" and k in ("L19", "N19"):
+                out_steps.extend(extra)
+        steps = tuple(out_steps)
     if state and with_screen:
         steps = steps + STEPS["screen"] if a.what in APPLIES else STEPS["screen-putback"] + steps
     with_si = not a.no_si and a.what in SI_STATES    # XAVC S-I 4K: last on apply (a refusal there leaves the other steps applied), first on put back
