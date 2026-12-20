@@ -67,10 +67,10 @@ by the camera's scaler, whose two units each need a width that is a multiple of 
              --rate300: R19 for K19 (the 100M record settings record at 300 Mbps; use a V60 / V90 or CFexpress card).
              There is NO XAVC S-I step in this state: do not record XAVC S-I 4K while it is applied.
   putback4224  the reverse: S17, K20 (R20 with --rate300), K17, H6, N17 (N17 also puts back the first kit's D16).
-  realrows   apply with H5 in place of L5: the new sensor side with the proven 3840x2560 output size and encoder steps (and S16, I19 as
+  realrows   apply with N16 and H5 (N16 expands the output planes to 14,942,208 bytes so the 4240x2816 sensor output does not overflow the stock 13,271,040-byte plane at 0x00247112): the new sensor side with the proven 3840x2560 output size and encoder steps (and S16, I19 as
              apply). The file is 3840 x 2560, made from 4224 x 2816 real pixels at scale 1.1 both ways (the default state squeezes the rows
              to 2,392 first). It is the smaller test: only H5 is new in it. It RAN on an NTSC FX3 (issue 11: records, plays, live view
-             right). realrows-putback undoes it.
+             right). realrows-putback undoes it (ending with N17).
 The three states share sites: put one back (or pull the battery for 10 seconds) before applying another. A step of one state on a camera
 holding another writes nothing and says so.
 
@@ -104,7 +104,7 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          # the 4224x2816 state (memory first, as the FX6 kit) and its sensor step alone into the 3840x2560 file
          # N16 / N17 since 2026-11-29 (F1263, issue 11): D16 put the HD layout over its block and movie mode froze; D16 / D17 stay pinned, unused
          "apply4224": ("N16", "H5", "K16", "K19"), "putback4224": ("K20", "K17", "H6", "N17"),
-         "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
+         "realrows": ("N16", "H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6", "N17"),
          # Open-gate dead/hot-pixel fix (ddxbase_fx3_v1; offline-emulated only, NOT yet run on a physical FX3 / FX3A)
          "ddxbase-check": ("b15",), "ddxbase": ("b15", "a16", "b16"), "ddxbase-putback": ("b17", "a17"),
          # HFR 50p/60p/120p 16:9 auto-fallback (hfr_fallback_fx3_v3; OFFLINE-EMULATED ONLY — NOT YET RUN ON PHYSICAL HARDWARE; run hfr-probe first)
