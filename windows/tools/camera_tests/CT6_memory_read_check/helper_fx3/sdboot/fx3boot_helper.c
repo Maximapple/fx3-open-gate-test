@@ -655,7 +655,7 @@ static const struct fx3boot_plan *read_last_plan(void)
     return match_plan_bytes(b, (u64)n);
 }
 
-static int run_off_putback(const char *reason)
+static int run_off_putback(const char *reason, int on_flash, int has_try1)
 {
     say(reason);
     const struct fx3boot_plan *lp = read_last_plan();
@@ -667,6 +667,16 @@ static int run_off_putback(const char *reason)
     say3("camera application: process ", pb, "; waiting settle, then encoder put-back");
     sys_sleep(SETTLE, 0);
     if (!set_aside_kit_result(&why)) { say2(why, "; encoder side was not checked"); return 1; }
+    if (on_flash) {
+        const char *note_path = has_try1 ? (FLASH "/try2") : (FLASH "/try1");
+        say2("Rule B: noting put-back attempt in ", note_path);
+        if (!ctr_create_empty(note_path)) {
+            say("Rule C: could not create attempt counter — removing the loader");
+            self_remove();
+            restore_kit_result();
+            return 1;
+        }
+    }
     int ok = 1;
     for (u64 i = 0; i < 4 && lp->backs[i]; i++) {
         const char *tag = 0;
@@ -675,6 +685,23 @@ static int run_off_putback(const char *reason)
     restore_kit_result();
     if (ok) {
         sys_unlink(LAST_PLAN);
+        if (on_flash) {
+            say("Rule B: watching im.elf for 60 s before clearing put-back attempt note");
+            for (int t = 0; t < WATCH_TICKS; t++) {
+                sys_sleep(WATCH_STEP_SEC, 0);
+                if (!pid_still_app(app_pid)) {
+                    say("Rule B: im.elf stopped or changed PID within 60 s; attempt note kept");
+                    say("END: im.elf did not stay up 60 s");
+                    return 1;
+                }
+            }
+            if (!ctr_delete(FLASH "/try2") || !ctr_delete(FLASH "/try1")) {
+                say("Rule C: could not clear attempt counter — removing the loader");
+                self_remove();
+                return 1;
+            }
+            say("Rule B: im.elf stayed up 60 s (same PID); attempt note cleared");
+        }
         say3("END: switch off: nothing applied; encoder side is stock (", lp->backs[0], ")");
         return 0;
     }
@@ -708,7 +735,7 @@ int helper_main(int argc, char **argv)
         }
         sys_close(lfd);
     }
-    clean_ram_marks();
+    if (!g_is_now) clean_ram_marks();
 
     /* Rule C & Rule B check BEFORE anything else runs (Rule E). */
     int has_try1 = 0, has_try2 = 0;
@@ -775,7 +802,7 @@ int helper_main(int argc, char **argv)
                 }
                 return 0;
             }
-            return run_off_putback("no SD card (/dev/mmcb1 and /dev/mmcb absent): switch off, running stock");
+            return run_off_putback("no SD card (/dev/mmcb1 and /dev/mmcb absent): switch off, running stock", on_flash, has_try1);
         }
 
         if (on_flash && ctr_check(FLASH "/nosd") == 1) {
@@ -801,7 +828,7 @@ int helper_main(int argc, char **argv)
 
         plan = read_sd_plan();
         if (!plan) {
-            return run_off_putback("SD card present, no recognized plan in FX3BOOT.TXT: running stock");
+            return run_off_putback("SD card present, no recognized plan in FX3BOOT.TXT: running stock", on_flash, has_try1);
         }
     }
 
