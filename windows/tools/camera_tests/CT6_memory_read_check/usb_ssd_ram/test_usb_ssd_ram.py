@@ -1,0 +1,343 @@
+"""Offline verification tests for RAM-only USB-C 3.0 SSD loader & target patches.
+
+OFFLINE-EMULATED ONLY — not yet tested on physical hardware.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import struct
+from pathlib import Path
+
+import pytest
+from elftools.elf.elffile import ELFFile
+from unicorn import (
+    UC_ARCH_ARM64,
+    UC_HOOK_CODE,
+    UC_HOOK_INTR,
+    UC_MODE_ARM,
+    UC_PROT_ALL,
+    Uc,
+)
+from unicorn.arm64_const import (
+    UC_ARM64_REG_LR,
+    UC_ARM64_REG_SP,
+    UC_ARM64_REG_X0,
+    UC_ARM64_REG_X1,
+    UC_ARM64_REG_X2,
+    UC_ARM64_REG_X8,
+    UC_ARM64_REG_X19,
+    UC_ARM64_REG_X22,
+)
+
+HERE = Path(__file__).resolve().parent
+SO_PATH = HERE / "libJit_fx3_usb_ssd_ram.so"
+HDR_PATH = HERE / "usb_ssd_target.h"
+RUNNER_PATH = HERE / "run_usb_ssd_ram.py"
+DAEMON_C = HERE / "usb_ssd_ram_daemon.c"
+LOADER_C = HERE / "usb_ssd_ram_loader.c"
+
+
+def parse_defines(text: str) -> dict[str, int | str]:
+    out: dict[str, int | str] = {}
+    for m in re.finditer(r'^#define\s+([A-Z0-9_]+)\s+(.+?)\s*(?:/\*.*\*/)?$', text, re.M):
+        k, v = m.group(1), m.group(2).strip()
+        if v.startswith('"') and v.endswith('"'):
+            out[k] = v[1:-1]
+        elif re.fullmatch(r"0x[0-9a-fA-F]+(?:ULL|UL|u)?|\d+(?:ULL|UL|u)?", v):
+            out[k] = int(re.sub(r"(?:ULL|UL|u)$", "", v), 0)
+    return out
+
+
+def _read_cstr(uc: Uc, addr: int, limit: int = 256) -> str:
+    raw = bytearray()
+    for i in range(limit):
+        b = bytes(uc.mem_read(addr + i, 1))
+        if b == b"\x00":
+            break
+        raw.extend(b)
+    return raw.decode("ascii", "replace")
+
+
+def _emulate_loader(so_bytes: bytes, euid: int = 0, prev_log: bytes | None = None) -> dict:
+    """Load real freestanding AArch64 .so into Unicorn and invoke its DT_INIT_ARRAY ctor."""
+    base = 0x10000000
+    stub_base = 0x20000000
+    stack_base = 0x30000000
+    stack_size = 0x100000
+    ret_trap = 0x40000000
+
+    uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    uc.mem_map(base, 0x200000, UC_PROT_ALL)
+    uc.mem_map(stub_base, 0x10000, UC_PROT_ALL)
+    uc.mem_map(stack_base, stack_size, UC_PROT_ALL)
+    uc.mem_map(ret_trap, 0x1000, UC_PROT_ALL)
+    uc.mem_write(ret_trap, struct.pack("<I", 0xD65F03C0))
+
+    from io import BytesIO
+    ef = ELFFile(BytesIO(so_bytes))
+    for seg in ef.iter_segments():
+        if seg["p_type"] == "PT_LOAD":
+            uc.mem_write(base + seg["p_vaddr"], seg.data())
+
+    # Map external PLT/GOT symbols to unique RET stubs
+    stubs: dict[int, str] = {}
+    next_stub = stub_base
+    ret_ins = struct.pack("<I", 0xD65F03C0)
+
+    dynsym = ef.get_section_by_name(".dynsym")
+    for secname in (".rela.plt", ".rela.dyn"):
+        sec = ef.get_section_by_name(secname)
+        if not sec:
+            continue
+        for rel in sec.iter_relocations():
+            r_off = rel["r_offset"]
+            r_type = rel["r_info_type"]
+            if r_type == 1027:  # R_AARCH64_RELATIVE
+                uc.mem_write(base + r_off, struct.pack("<Q", base + rel["r_addend"]))
+            elif r_type in (1025, 1026):  # ABS64 / JUMP_SLOT
+                sym = dynsym.get_symbol(rel["r_info_sym"])
+                if sym.name:
+                    addr = next_stub
+                    next_stub += 0x10
+                    uc.mem_write(addr, ret_ins)
+                    stubs[addr] = sym.name
+                    uc.mem_write(base + r_off, struct.pack("<Q", addr))
+
+    init_arr = ef.get_section_by_name(".init_array")
+    assert init_arr is not None, "missing .init_array"
+    ctor = struct.unpack("<Q", uc.mem_read(base + init_arr["sh_addr"], 8))[0]
+    assert ctor >= base, f"unrelocated ctor 0x{ctor:x}"
+
+    fs: dict[str, bytearray] = {}
+    if prev_log is not None:
+        defs = parse_defines(HDR_PATH.read_text(encoding="utf8"))
+        fs[str(defs["TARGET_LOG_PATH"])] = bytearray(prev_log)
+    fds: dict[int, tuple[str, int]] = {}
+    next_fd = 10
+    events: list[tuple] = []
+
+    def hook_code(uc_: Uc, addr: int, _size: int, _ud) -> None:
+        nonlocal next_fd
+        if addr == ret_trap:
+            uc_.emu_stop()
+            return
+        name = stubs.get(addr)
+        if not name:
+            return
+        if name == "open":
+            path = _read_cstr(uc_, uc_.reg_read(UC_ARM64_REG_X0))
+            flags = uc_.reg_read(UC_ARM64_REG_X1) & 0xFFFFFFFF
+            events.append(("open", path, flags))
+            if flags & 0x40:  # O_CREAT
+                if (flags & 0x80) and path in fs:
+                    uc_.reg_write(UC_ARM64_REG_X0, (-17) & 0xFFFFFFFFFFFFFFFF)
+                else:
+                    if (flags & 0x200) or path not in fs:
+                        fs[path] = bytearray()
+                    fd = next_fd
+                    next_fd += 1
+                    fds[fd] = (path, 0)
+                    uc_.reg_write(UC_ARM64_REG_X0, fd)
+            elif path in fs:
+                fd = next_fd
+                next_fd += 1
+                fds[fd] = (path, 0)
+                uc_.reg_write(UC_ARM64_REG_X0, fd)
+            else:
+                uc_.reg_write(UC_ARM64_REG_X0, 0xFFFFFFFFFFFFFFFF)
+        elif name == "write":
+            fd = uc_.reg_read(UC_ARM64_REG_X0)
+            buf = uc_.reg_read(UC_ARM64_REG_X1)
+            cnt = uc_.reg_read(UC_ARM64_REG_X2)
+            if fd in fds:
+                path, pos = fds[fd]
+                data = bytes(uc_.mem_read(buf, cnt))
+                fs[path][pos:pos + cnt] = data
+                fds[fd] = (path, pos + cnt)
+                uc_.reg_write(UC_ARM64_REG_X0, cnt)
+            else:
+                uc_.reg_write(UC_ARM64_REG_X0, 0xFFFFFFFFFFFFFFFF)
+        elif name == "read":
+            fd = uc_.reg_read(UC_ARM64_REG_X0)
+            buf = uc_.reg_read(UC_ARM64_REG_X1)
+            cnt = uc_.reg_read(UC_ARM64_REG_X2)
+            if fd in fds:
+                path, pos = fds[fd]
+                chunk = bytes(fs[path][pos:pos + cnt])
+                uc_.mem_write(buf, chunk)
+                fds[fd] = (path, pos + len(chunk))
+                uc_.reg_write(UC_ARM64_REG_X0, len(chunk))
+            else:
+                uc_.reg_write(UC_ARM64_REG_X0, 0)
+        elif name == "close":
+            fd = uc_.reg_read(UC_ARM64_REG_X0)
+            fds.pop(fd, None)
+            uc_.reg_write(UC_ARM64_REG_X0, 0)
+        elif name == "fork":
+            events.append(("fork",))
+            uc_.reg_write(UC_ARM64_REG_X0, 1234)  # parent branch
+        else:
+            events.append(("call", name))
+            uc_.reg_write(UC_ARM64_REG_X0, 0)
+
+    def hook_intr(uc_: Uc, intno: int, _ud) -> None:
+        if intno != 2:  # SVC on AArch64
+            uc_.emu_stop()
+            return
+        nr = uc_.reg_read(UC_ARM64_REG_X8)
+        if nr == 175:  # geteuid
+            uc_.reg_write(UC_ARM64_REG_X0, euid)
+        elif nr == 35:  # unlinkat
+            path = _read_cstr(uc_, uc_.reg_read(UC_ARM64_REG_X1))
+            events.append(("unlink", path))
+            fs.pop(path, None)
+            uc_.reg_write(UC_ARM64_REG_X0, 0)
+        elif nr == 53:  # fchmodat
+            path = _read_cstr(uc_, uc_.reg_read(UC_ARM64_REG_X1))
+            mode = uc_.reg_read(UC_ARM64_REG_X2)
+            events.append(("chmod", path, mode))
+            uc_.reg_write(UC_ARM64_REG_X0, 0)
+        else:
+            raise AssertionError(f"Unexpected raw syscall nr={nr}")
+
+    uc.hook_add(UC_HOOK_CODE, hook_code)
+    uc.hook_add(UC_HOOK_INTR, hook_intr)
+    uc.reg_write(UC_ARM64_REG_SP, stack_base + stack_size - 0x100)
+    uc.reg_write(UC_ARM64_REG_LR, ret_trap)
+    uc.emu_start(ctor, ret_trap)
+    return {"fs": fs, "events": events}
+
+
+def _strip_c_comments(src: str) -> str:
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+
+
+def test_source_safety_invariants() -> None:
+    daemon = _strip_c_comments(DAEMON_C.read_text(encoding="utf8"))
+    loader = _strip_c_comments(LOADER_C.read_text(encoding="utf8"))
+    for forbidden in ("/dev/mem", "/proc/udm", "/setting", "/etc/ld.so.preload", "Backup.bin", "nflash", "SIGKILL"):
+        assert forbidden not in daemon, f"forbidden token {forbidden!r} found in daemon"
+        assert forbidden not in loader, f"forbidden token {forbidden!r} found in loader"
+    assert "O_RDONLY" in daemon and "BLKGETSIZE64" in daemon
+
+
+def test_so_pin_and_size() -> None:
+    sb = SO_PATH.read_bytes()
+    assert sb[:4] == b"\x7fELF" and sb[4] == 2 and sb[18] == 0xB7
+    assert len(sb) <= 65520
+    sha = hashlib.sha256(sb).hexdigest()
+    runner = RUNNER_PATH.read_text(encoding="utf8")
+    assert f'LIB_SHA256 = "{sha}"' in runner
+
+
+def test_loader_unicorn_arm_and_prev_log_fetch() -> None:
+    sb = SO_PATH.read_bytes()
+    defs = parse_defines(HDR_PATH.read_text(encoding="utf8"))
+
+    # 1. Non-root must abort with zero staging and zero fork
+    r_nr = _emulate_loader(sb, euid=1000)
+    res_nr = r_nr["fs"]["/tmp_wbshd/readcheck_result.txt"].decode()
+    assert "ABORT: not root" in res_nr
+    assert str(defs["TARGET_BIN_PATH"]) not in r_nr["fs"]
+    assert ("fork",) not in r_nr["events"]
+
+    # 2. Root stages daemon into /tmp_wbshd/ only and forks once
+    r_ok = _emulate_loader(sb, euid=0)
+    res_ok = r_ok["fs"]["/tmp_wbshd/readcheck_result.txt"].decode()
+    assert "OUTCOME: USB_SSD_RAM_ARMED" in res_ok
+    assert r_ok["events"].count(("fork",)) == 1
+    assert set(r_ok["fs"].keys()) == {"/tmp_wbshd/readcheck_result.txt", str(defs["TARGET_BIN_PATH"])}
+
+    # 3. Previous log fetch copies log into result and unlinks log without staging
+    r_lg = _emulate_loader(sb, euid=0, prev_log=b"OUTCOME: USB_SSD_RAM_ARMED\n")
+    res_lg = r_lg["fs"]["/tmp_wbshd/readcheck_result.txt"].decode()
+    assert "OUTCOME: USB_SSD_LOG_FETCHED" in res_lg
+    assert str(defs["TARGET_LOG_PATH"]) not in r_lg["fs"]
+    assert ("fork",) not in r_lg["events"]
+
+
+def test_patched_scsi_open_in_unicorn() -> None:
+    """Emulate the patched ADRP+ADD+XFER+SPD+TYPE words directly in Unicorn ARM64."""
+    defs = parse_defines(HDR_PATH.read_text(encoding="utf8"))
+    base = 0x50000000
+    uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    uc.mem_map(base, 0x100000, UC_PROT_ALL)
+
+    adrp_off = int(defs["MCMN_PATCH_ADRP_OFF"])
+    add_off = int(defs["MCMN_PATCH_ADD_OFF"])
+    adrp_new = int(defs["MCMN_PATCH_ADRP_NEW"])
+    add_new = int(defs["MCMN_PATCH_ADD_NEW"])
+
+    # Decode target page+imm12 and place "/dev/sda\0" there
+    immlo = (adrp_new >> 29) & 3
+    immhi = (adrp_new >> 5) & 0x7FFFF
+    imm = (immhi << 2) | immlo
+    if imm & (1 << 20):
+        imm -= 1 << 21
+    sda_page = (adrp_off & ~0xFFF) + (imm << 12)
+    sda_off = sda_page + ((add_new >> 10) & 0xFFF)
+    uc.mem_write(base + sda_off, b"/dev/sda\x00")
+
+    # Execute patched ADRP + ADD + 1MB-DMA + V90 + SDXC
+    uc.mem_write(base + 0x1000, struct.pack("<IIIII",
+        adrp_new,
+        add_new,
+        int(defs["MCMN_PATCH_XFER_NEW"]),
+        int(defs["MCMN_PATCH_SPD_NEW"]),
+        int(defs["MCMN_PATCH_TYPE_NEW"]),
+    ))
+    # Map ADRP at its exact relative offset so PC-relative delta matches real binary
+    uc.mem_write(base + adrp_off, struct.pack("<I", adrp_new))
+    uc.emu_start(base + adrp_off, base + adrp_off + 4)
+    uc.mem_write(base + adrp_off + 4, struct.pack("<IIII",
+        add_new,
+        int(defs["MCMN_PATCH_XFER_NEW"]),
+        int(defs["MCMN_PATCH_SPD_NEW"]),
+        int(defs["MCMN_PATCH_TYPE_NEW"]),
+    ))
+    uc.emu_start(base + adrp_off + 4, base + adrp_off + 20)
+
+    x22 = uc.reg_read(UC_ARM64_REG_X22)
+    assert _read_cstr(uc, x22) == "/dev/sda"
+    # Note: XFER -> x0=0x100000, SPD -> w1=0x2d0, TYPE -> w0=0x8202 (overwrites x0 last)
+    assert uc.reg_read(UC_ARM64_REG_X1) == 0x2D0
+    assert uc.reg_read(UC_ARM64_REG_X0) == 0x8202
+
+    # Check XFER separately so x0=0x100000 is asserted too
+    uc.emu_start(base + adrp_off + 8, base + adrp_off + 12)
+    assert uc.reg_read(UC_ARM64_REG_X0) == 0x100000
+
+
+def test_optional_firmware_libraries_match_defines() -> None:
+    """When FX3_FW_ROOT or FX3A_FW_ROOT is set, verify every offset & original word against real .so files."""
+    roots = [Path(p) for p in (os.environ.get("FX3_FW_ROOT"), os.environ.get("FX3A_FW_ROOT")) if p]
+    if not roots:
+        pytest.skip("FX3_FW_ROOT / FX3A_FW_ROOT not set")
+    defs = parse_defines(HDR_PATH.read_text(encoding="utf8"))
+    for root in roots:
+        mcmn = (root / "lib/libInfraMediaCommon.so").read_bytes()
+        for prefix in ("ADRP", "ADD", "XFER", "SPD", "TYPE"):
+            off = int(defs[f"MCMN_PATCH_{prefix}_OFF"])
+            orig = int(defs[f"MCMN_PATCH_{prefix}_ORIG"])
+            got = struct.unpack_from("<I", mcmn, off)[0]
+            assert got == orig, f"{root} {prefix}@0x{off:x}: got 0x{got:08x}, expected 0x{orig:08x}"
+        # Confirm encoded ADRP+ADD points straight to NUL-terminated "/dev/sda"
+        adrp_off = int(defs["MCMN_PATCH_ADRP_OFF"])
+        adrp_new = int(defs["MCMN_PATCH_ADRP_NEW"])
+        add_new = int(defs["MCMN_PATCH_ADD_NEW"])
+        imm = (((adrp_new >> 5) & 0x7FFFF) << 2) | ((adrp_new >> 29) & 3)
+        if imm & (1 << 20):
+            imm -= 1 << 21
+        sda_off = (adrp_off & ~0xFFF) + (imm << 12) + ((add_new >> 10) & 0xFFF)
+        assert mcmn[sda_off:sda_off + 9] == b"/dev/sda\x00"
+        # Confirm all 7 stock kmods present
+        for km in ("xhci-hcd.ko", "xhci-plat-hcd.ko", "usb_current.ko", "usb_buspwr.ko", "scsi_mod.ko", "sd_mod.ko", "usb-storage.ko"):
+            assert (root / "kmod" / km).is_file(), f"missing {km} in {root}"
+        # Confirm mp_infraIns symbol matches
+        with (root / "lib/libInfraMediaConfig.so").open("rb") as f:
+            ef = ELFFile(f)
+            dynsym = ef.get_section_by_name(".dynsym")
+            ins_sym = [s for s in dynsym.iter_symbols() if s.name == "_ZN20InfraMediaConfigMcmd11mp_infraInsE"]
+            assert ins_sym and ins_sym[0]["st_value"] == int(defs["MCFG_SINGLETON_PTR_OFF"])
