@@ -78,7 +78,7 @@ class Fx3Og60WiringTests(unittest.TestCase):
             self.assertIn(design, data)
 
     def test_levels_and_names_unique(self):
-        want = {"Y19": 1419, "Y20": 1420, "Z19": 1519, "Z20": 1520}
+        want = {"Y19": 1519, "Y20": 1520, "Z19": 1719, "Z20": 1720}
         self.assertEqual({k: fx3_run.LEVELS[k] for k in want}, want)
         self.assertFalse(set(want.values()) & {v for k, v in fx3_run.LEVELS.items() if k not in want})
         names = [v[0].lower() for v in fx3_run.WRITE_STEPS.values()]

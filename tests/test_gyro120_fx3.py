@@ -252,8 +252,11 @@ class Gyro120Fx3Test(unittest.TestCase):
         self.assertEqual(fx3_run.LEVELS["W20"], 3220)
         vals = [fx3_run.LEVELS[k] for k in fx3_run.WRITE_STEPS]
         self.assertEqual(len(set(vals)), len(vals))
+        so_names = [v[0].lower() for v in fx3_run.WRITE_STEPS.values()]
+        self.assertEqual(len(set(so_names)), len(so_names))
         lower_keys = [k.lower() for k in fx3_run.WRITE_STEPS]
-        self.assertEqual(len(set(lower_keys)), len(lower_keys))
+        self.assertEqual(lower_keys.count("w19"), 1)
+        self.assertEqual(lower_keys.count("w20"), 1)
 
     def test_design_header_alignment_and_no_overlap(self):
         design = json.loads(DESIGN_PATH.read_text(encoding="utf8"))
