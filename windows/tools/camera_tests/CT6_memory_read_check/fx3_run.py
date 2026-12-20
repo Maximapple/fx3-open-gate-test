@@ -157,9 +157,12 @@ WRITE_STEPS = {
     "Y20": ("libJit_fx3_Y20.so", "bfb7196d36d1cf0de6d04d7ec014f17309f298d0a9d8ffa0a343bf3598274fd4", "put back ogfile2560_60p_fx3_v1 (OFFLINE-EMULATED ONLY)"),
     "Z19": ("libJit_fx3_Z19.so", "b55cfe067f2b3e10b69f913c7d5f6c0f33b2bd1925cbb434a57c83b800583a70", "apply encoder LD memory bump encmem_fx3_v1 (unit_table row 3 LD 0x474 -> 0x486, 100.8 MB; OFFLINE-EMULATED ONLY)"),
     "Z20": ("libJit_fx3_Z20.so", "ca3155a2b2a3db057de29338a307005b003c5f1ca0067e612eba9ab1f29e0752", "put back encmem_fx3_v1 (OFFLINE-EMULATED ONLY)"),
+    # W19 / W20: 4K 100p/120p Gyroflow metadata gyro120_fx3_v1 (1 instruction in libmpr.so mpr::GetLmbMlogRecStatus; FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)
+    "W19": ("libJit_fx3_W19.so", "f23f5d17dba4b187e86d98739167e0f31f1607e85fdd96fe0cb2126b779ebd15", "apply gyro120_fx3_v1 (4K 100p/120p Gyroflow metadata: relax SD card fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)"),
+    "W20": ("libJit_fx3_W20.so", "2da1d4a5eca4b9d13e66772118a4d2de3105f38f6cf10d00ecc9b4edb0679b16", "put back gyro120_fx3_v1 (restore stock SD card fps<=60 cap in mpr::GetLmbMlogRecStatus)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
