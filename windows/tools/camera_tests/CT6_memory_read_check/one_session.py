@@ -389,13 +389,27 @@ def run_live(plan, libs, ad, firmware, first_clear=None, connect=None, record=No
             R.KNOWN_LIBS.update(known_before)
 
 
+class _SlowReadDriver:
+    """Wrap the default USB driver so large CP DMA helpers (e.g. 903-word arri/red, ~6.8s on ZV-E1) do not hit pyusb's 5s timeout."""
+
+    def __init__(self, inner, timeout_ms=25000):
+        self._inner = inner
+        self._timeout_ms = timeout_ms
+
+    def read(self, length, ep=0, timeout=None):
+        return self._inner.read(length, ep, self._timeout_ms if timeout is None else timeout)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
 def _live(plan, libs, ad, firmware, first_clear, connect, record, service):
     R, c = ad.R, ad.c
     with c.Session(ad.name, test="CT6") as session:
         session.results.update(firmware_shown_on_camera=firmware, plan=[ad.key(s) for s in plan],
                                libraries={ad.key(s): ad.pin(s) for s in plan}, **(record or {}))
         try:
-            inner = (connect or service.connect)(session)
+            inner = connect(session) if connect else _SlowReadDriver(service.connect(session), 25000)
         except c.StopTest as exc:
             session.results["one_session_stop"] = "before the first step: %s" % exc
             raise

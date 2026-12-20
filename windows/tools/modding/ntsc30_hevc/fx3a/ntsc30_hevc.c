@@ -147,7 +147,7 @@ static void sha_end(struct sha_ctx *c, u8 out[32]) {
     }
 }
 
-static char maps_buf[65536];
+static char maps_buf[262144];
 static u64 maps_len = 0;
 static u8 gbuf[MAX_FUNC_LEN];
 
