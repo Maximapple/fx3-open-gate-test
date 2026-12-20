@@ -129,22 +129,42 @@ static int for_names(const char *dir, int (*want)(const char *name), void (*each
 static int is_ours(const char *name) { return starts(name, "fx3boot"); }
 static int is_report(const char *name) { return starts(name, "fx3boot_"); }
 static void list_name(const char *dir, const char *name) { (void)dir; put("  "); put(name); put("\n"); }
+static int has_sub(const char *s, u64 len, const char *pat)
+{
+    u64 pl = slen(pat);
+    if (!pl || len < pl) return 0;
+    for (u64 i = 0; i + pl <= len; i++)
+        if (same((const u8 *)s + i, (const u8 *)pat, pl)) return 1;
+    return 0;
+}
 static void outcome_of(const char *dir, const char *name)
 {
     if (!join(path_a, sizeof path_a, dir, "/") || !join(path_b, sizeof path_b, path_a, name)) return;
     i64 n = slurp(path_b, big, sizeof big);
     if (n <= 0) return;
     put("  "); put(name); put(":\n");
+    u64 shown = 0, omitted = 0;
     for (i64 a = 0; a < n; ) {
         i64 e = a;
         while (e < n && big[e] != '\n') e++;
         const char *l = (const char *)big + a;
         u64 len = (u64)(e - a);
-        if (len > 5 && (starts(l, "DONE") || starts(l, "NOTHING") || starts(l, "NOT DONE") || starts(l, "VERDICT") || starts(l, "!!")
-                        || starts(l, "UNDO") || starts(l, "== level") || starts(l, "lm ") || starts(l, "other "))) {
-            put("    "); puttext(big + a, len > 300 ? 300 : len); put("\n");
+        int core = len > 5 && (starts(l, "DONE") || starts(l, "NOTHING") || starts(l, "NOT DONE") || starts(l, "VERDICT")
+                               || starts(l, "UNDO") || starts(l, "== level") || starts(l, "lm ") || starts(l, "other "));
+        int diag = !core && len > 5 && (starts(l, "!!") || has_sub(l, len, "DIFFERS") || has_sub(l, len, " OTHER")
+                                        || has_sub(l, len, "NOT READY"));
+        if (core || diag) {
+            if (diag && shown >= 24) omitted++;
+            else {
+                if (diag) shown++;
+                put("    "); puttext(big + a, len > 300 ? 300 : len); put("\n");
+            }
         }
         a = e + 1;
+    }
+    if (omitted) {
+        put("    ... ("); putn((i64)omitted); put(" more diagnostic line(s) omitted; full report in ");
+        put(dir); put("/"); put(name); put(")\n");
     }
 }
 
