@@ -1,0 +1,54 @@
+{
+  "design": "awbprio97_fx3_v1",
+  "build": "fx3_702",
+  "camera": "ILME-FX3, firmware 7.02",
+  "preset": "erlla-97",
+  "ambience": -1,
+  "standard": 0,
+  "white": 97,
+  "title": "FX2-style AWB priority (erlla-97: -1/0/97, volatile CP RX override, zero backup writes)",
+  "artifact_sha256": {
+    "cpapp-b.bin": "c90d00d807874a5309dc1b65b203287e83608ceee513cc57b53409333fb6bcba"
+  },
+  "volatile_ram_only": true,
+  "in_backup_block": false,
+  "guards": [
+    {
+      "addr": "0x23a778",
+      "bytes": "bbf1020f"
+    },
+    {
+      "addr": "0x23a784",
+      "bytes": "323906e0"
+    },
+    {
+      "addr": "0x23a78c",
+      "bytes": "96f8"
+    },
+    {
+      "addr": "0x23a792",
+      "bytes": "00210023"
+    }
+  ],
+  "sites": [
+    {
+      "ram_address": "0x23a77c",
+      "len": 4,
+      "old": "09d196f8",
+      "new": "09d14ff0"
+    },
+    {
+      "ram_address": "0x23a780",
+      "len": 4,
+      "old": "301996f8",
+      "new": "610196f8"
+    },
+    {
+      "ram_address": "0x23a788",
+      "len": 4,
+      "old": "96f83119",
+      "new": "4ff0ff01"
+    }
+  ],
+  "status": "OFFLINE-EMULATED ONLY -- not yet tested on physical hardware"
+}

@@ -160,9 +160,15 @@ WRITE_STEPS = {
     # W19 / W20: 4K 100p/120p Gyroflow metadata gyro120_fx3_v1 (1 instruction in libmpr.so mpr::GetLmbMlogRecStatus; FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)
     "W19": ("libJit_fx3_W19.so", "f23f5d17dba4b187e86d98739167e0f31f1607e85fdd96fe0cb2126b779ebd15", "apply gyro120_fx3_v1 (4K 100p/120p Gyroflow metadata: relax SD card fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)"),
     "W20": ("libJit_fx3_W20.so", "2da1d4a5eca4b9d13e66772118a4d2de3105f38f6cf10d00ecc9b4edb0679b16", "put back gyro120_fx3_v1 (restore stock SD card fps<=60 cap in mpr::GetLmbMlogRecStatus)"),
+    # w16/w17: FX2-style AWB priority erlla-97 (-1/0/97; default; FX3 7.02 & FX3A 2.02) in cpapp-b.bin RX RAM only (zero backup writes; OFFLINE-EMULATED ONLY).
+    "w16": ("libJit_fx3_awb97a.so", "636959434134fa5060d4e75368f0720f27f29d06914d9ff47b537fbd67545939", "apply awbprio97_fx3_v1 (FX2-style AWB priority erlla-97: -1/0/97, FX3 7.02 & FX3A 2.02, volatile CP RX only; OFFLINE-EMULATED ONLY)"),
+    "w17": ("libJit_fx3_awb97p.so", "f64beeb410aa0f23ca2673a7d145b6ec9a933dcb328b51202338918a06e20431", "put back awbprio97_fx3_v1 (restore stock AWB priority LDRB.W sites; OFFLINE-EMULATED ONLY)"),
+    # x16/x17: FX2-style AWB priority fx2-stock-88 (-1/0/88; exact ILME-FX2 1.01 BK4 factory; FX3 7.02 & FX3A 2.02) in cpapp-b.bin RX RAM only (OFFLINE-EMULATED ONLY).
+    "x16": ("libJit_fx3_awb88a.so", "79a7794f47c09fb0042547b8a1f336b2b0a74f7d7cbd5cc6b560082f253f04d9", "apply awbprio88_fx3_v1 (FX2-style AWB priority fx2-stock-88: -1/0/88, exact FX2 1.01 BK4 factory, FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY)"),
+    "x17": ("libJit_fx3_awb88p.so", "e4a217e0d8438bbb0778e7e992a4d45846110cfed40d83f2cc963f683d9d26fd", "put back awbprio88_fx3_v1 (restore stock AWB priority LDRB.W sites; OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition

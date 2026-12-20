@@ -115,13 +115,17 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          "og60": ("Y19", "Z19"), "og60-putback": ("Z20", "Y20"),
          "hs422": ("Z19",), "hs422-putback": ("Z20",),
          # 4K 100p/120p Gyroflow metadata (gyro120_fx3_v1; FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY — not yet tested on physical hardware)
-         "gyro-120p": ("W19",), "gyro-120p-putback": ("W20",)}
+         "gyro-120p": ("W19",), "gyro-120p-putback": ("W20",),
+         # FX2-style AWB priority (volatile CP RX LDRB.W overrides, FX3 7.02 & FX3A 2.02, zero backup writes; OFFLINE-EMULATED ONLY; lens-compat-bypass absent)
+         "awbprio": ("w16",), "awbprio-putback": ("w17",),
+         "awbprio-88": ("x16",), "awbprio-88-putback": ("x17",)}
 
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 NR_STATES = ("nr-off", "nr-putback")
 DDX_STATES = ("ddxbase-check", "ddxbase", "ddxbase-putback")
 HFR_STATES = ("hfr-probe", "hfr-check", "hfr-fallback", "hfr-fallback-putback")
 GYRO120_STATES = ("gyro-120p", "gyro-120p-putback")
+AWBPRIO_STATES = ("awbprio", "awbprio-putback", "awbprio-88", "awbprio-88-putback")
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
 
@@ -459,7 +463,7 @@ def main():
     with_si = not a.no_si and a.what in SI_STATES and not a.og60    # XAVC S-I 4K: omitted under --og60 (S-I at 50p/60p froze a PAL FX3); otherwise last on apply, first on put back
     if with_si:
         steps = steps + ("I19",) if a.what in APPLIES else ("I20",) + steps
-    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "hfr-fallback", "gyro-120p")
+    applying = a.what in APPLIES or a.what in ("screen", "playback", "nr-off", "ddxbase", "hfr-fallback", "gyro-120p", "awbprio", "awbprio-88")
     if a.ddxbase:
         steps = steps + STEPS["ddxbase"] if a.what in APPLIES else STEPS["ddxbase-putback"] + steps
     if a.what in NR_STATES:
@@ -505,7 +509,7 @@ def main():
         say("Self-test only: nothing was sent to any device." if a.selftest else "Dry run only: nothing was sent to any device.")
         return
     chk = last_check()
-    if a.replug and applying and a.what != "gyro-120p" and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
+    if a.replug and applying and a.what not in ("gyro-120p", "awbprio", "awbprio-88") and (chk is None or not chk[1]):     # in one session the check runs first in the same connection instead
         raise SystemExit("The newest saved read-only check of this kit %s. Run check_readonly first and get VERDICT READY. Nothing was sent."
                          % ("does not exist" if chk is None else "(%s) does not say READY" % chk[0]))
     say()
@@ -546,6 +550,9 @@ def main():
         say("This test RAN on an NTSC FX3 (issue 11: records, plays, live view right). Only its first step (H5) differs from the default state.")
     elif a.what == "nr-off":
         say("Noise reduction levers (video): %s. Works standalone or together with open gate." % ", ".join(steps))
+    elif a.what in AWBPRIO_STATES:
+        say("FX2-STYLE AWB PRIORITY (awbprio97_fx3_v1 / awbprio88_fx3_v1, FX3 7.02 & FX3A 2.02): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
+        say("  Volatile CP RX LDRB.W overrides (zero BK4/backup writes). FX2 1.01 stock is -1/0/88; -1/0/97 (default) is Erlla M10 custom tuning.")
     elif a.what in GYRO120_STATES:
         say("4K 100p/120p Gyroflow metadata (gyro120_fx3_v1, FX3 7.02 & FX3A 2.02): OFFLINE-EMULATED ONLY — not yet tested on physical hardware.")
         say("  Relaxes only the SD card fps<=60 cap in libmpr.so mpr::GetLmbMlogRecStatus (per-frame rtmd grows 0xc00 -> 0x2c00; slow SD cards may hit write stalls).")
