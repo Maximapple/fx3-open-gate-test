@@ -1,0 +1,56 @@
+{
+  "design": "lutck_fx3_v1",
+  "model": "ILME-FX3",
+  "firmware": "7.02",
+  "status": "OFFLINE-EMULATED ONLY \u2014 not yet tested on physical hardware",
+  "ram_only": true,
+  "zero_code_slots": true,
+  "still_flags_zero": true,
+  "artifact": "appFw.so (PT_LOAD[0] RX flag bytes only; zero flash/backup writes)",
+  "appfw_sha256": "545c5053a74e04ffbf2bbaaf80f558092dd545ed2298b2395ca547dbba58290f",
+  "model_col": 8,
+  "ncols": 9,
+  "display_lut_switch_menu_id": "0x45a",
+  "select_lut_menu_id": "0x16f",
+  "overlaps_native_3dlut": false,
+  "hw_caveat": "Unverified on physical hardware whether stock User-LUT bodies use legacy menu IDs or a separate LUT key path.",
+  "words": [
+    {
+      "va": "0x30a5f90",
+      "stock": "00000000",
+      "patched": "00000101"
+    },
+    {
+      "va": "0x30a5f94",
+      "stock": "00000000",
+      "patched": "00000001"
+    },
+    {
+      "va": "0x30c4428",
+      "stock": "00000000",
+      "patched": "00000101"
+    },
+    {
+      "va": "0x30c442c",
+      "stock": "00000000",
+      "patched": "00000001"
+    },
+    {
+      "va": "0x30c4430",
+      "stock": "00000000",
+      "patched": "01010000"
+    }
+  ],
+  "libs": {
+    "apply": {
+      "file": "libJit_fx3_lutck_apply.so",
+      "bytes": 5904,
+      "sha256": "0b7272d0eaf3dea5fe23b6601c30dafd14065a1da817e2d8150046e1c799ba8d"
+    },
+    "putback": {
+      "file": "libJit_fx3_lutck_putback.so",
+      "bytes": 5888,
+      "sha256": "cb2d52ef0303eace01cb048e2d82ce044844297a11fdbf937a1816533c772196"
+    }
+  }
+}

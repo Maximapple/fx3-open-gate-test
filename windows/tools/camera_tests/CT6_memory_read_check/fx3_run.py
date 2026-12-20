@@ -166,9 +166,14 @@ WRITE_STEPS = {
     # x16/x17: FX2-style AWB priority fx2-stock-88 (-1/0/88; exact ILME-FX2 1.01 BK4 factory; FX3 7.02 & FX3A 2.02) in cpapp-b.bin RX RAM only (OFFLINE-EMULATED ONLY).
     "x16": ("libJit_fx3_awb88a.so", "79a7794f47c09fb0042547b8a1f336b2b0a74f7d7cbd5cc6b560082f253f04d9", "apply awbprio88_fx3_v1 (FX2-style AWB priority fx2-stock-88: -1/0/88, exact FX2 1.01 BK4 factory, FX3 7.02 & FX3A 2.02; OFFLINE-EMULATED ONLY)"),
     "x17": ("libJit_fx3_awb88p.so", "e4a217e0d8438bbb0778e7e992a4d45846110cfed40d83f2cc963f683d9d26fd", "put back awbprio88_fx3_v1 (restore stock AWB priority LDRB.W sites; OFFLINE-EMULATED ONLY)"),
+    # u16/u17 (FX3 7.02) and v16/v17 (FX3A 2.02): LUT Custom Keys unlock (8 flag bytes in appFw.so PT_LOAD[0] RX; Still=0; zero code slots; OFFLINE-EMULATED ONLY).
+    "u16": ("libJit_fx3_lutck_apply.so", "0b7272d0eaf3dea5fe23b6601c30dafd14065a1da817e2d8150046e1c799ba8d", "apply lutck_fx3_v1 (FX3 7.02: Display LUT Switch 0x45a + Select LUT 0x16f; Still=0; OFFLINE-EMULATED ONLY)"),
+    "u17": ("libJit_fx3_lutck_putback.so", "cb2d52ef0303eace01cb048e2d82ce044844297a11fdbf937a1816533c772196", "put back lutck_fx3_v1 (FX3 7.02: restore stock Custom Key LUT flags; OFFLINE-EMULATED ONLY)"),
+    "v16": ("libJit_fx3a_lutck_apply.so", "7d8993a21ca5852d7f57e297430be392e508a67226cbc6d75e3493ea334bfff3", "apply lutck_fx3a_v1 (FX3A 2.02: Display LUT Switch 0x45a + Select LUT 0x16f; Still=0; OFFLINE-EMULATED ONLY)"),
+    "v17": ("libJit_fx3a_lutck_putback.so", "6d287706aa1bb379165320b36647e40ff26b5e45c5da27c78d06b664a54c092e", "put back lutck_fx3a_v1 (FX3A 2.02: restore stock Custom Key LUT flags; OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "V": 1400, "Y": 1500, "U": 1600, "Z": 1700, "a": 2900, "b": 3000, "h": 6200, "k": 6300, "W": 3200, "w": 7100, "x": 7200, "u": 7400, "v": 7500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition
