@@ -103,7 +103,10 @@ STEPS = {"apply": ("L5", "L16", "L19"), "putback": ("L20", "L17", "L6"), "screen
          # the 4224x2816 state (memory first, as the FX6 kit) and its sensor step alone into the 3840x2560 file
          # N16 / N17 since 2026-11-29 (F1263, issue 11): D16 put the HD layout over its block and movie mode froze; D16 / D17 stay pinned, unused
          "apply4224": ("N16", "H5", "K16", "K19"), "putback4224": ("K20", "K17", "H6", "N17"),
-         "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6")}
+         "realrows": ("H5", "L16", "L19"), "realrows-putback": ("L20", "L17", "H6"),
+         # 12MP 3840x2560 59.94p / 50p open gate (OFFLINE-EMULATED ONLY - not yet tested on physical hardware; layered on L5 + L19)
+         "og60": ("Y19", "Z19"), "og60-putback": ("Z20", "Y20"),
+         "hs422": ("Z19",), "hs422-putback": ("Z20",)}
 APPLIES = {"apply": "putback", "apply4224": "putback4224", "realrows": "realrows-putback"}     # the open-gate states and their put backs
 SI_STATES = ("apply", "putback", "realrows", "realrows-putback")                                  # the states with the XAVC S-I step (3840x2560 output)
 FIT_4224 = fx3_run.FIT_4224
@@ -368,6 +371,8 @@ def main():
     ap.add_argument("--no-movie-session", action="store_true", help="without the closing read-only session: the default since 2026-11-29 (kept for old launchers)")
     ap.add_argument("--no-meta", action="store_true", help="with apply: the first kit's encoder step (N19), whose MP4 headers keep saying 3840x2160")
     ap.add_argument("--only-24p", action="store_true", help="with apply: the earlier sensor step (O5: 24p only, NTSC only; the one that ran on FX3s) for L5")
+    ap.add_argument("--og60", action="store_true", help="with apply or putback: add 3840x2560 59.94p/50p descriptors (Y19/Y20; OFFLINE-EMULATED ONLY)")
+    ap.add_argument("--hs422", action="store_true", help="with apply/putback --og60: add encoder LD memory bump 0x474 -> 0x486 (Z19/Z20; OFFLINE-EMULATED ONLY)")
     ap.add_argument("--rate300", action="store_true", help="with apply4224 or putback4224: the encoder step R19 / R20, whose 100M record settings record at 300 Mbps")
     a = ap.parse_args()
     if a.movie_check and a.no_movie_session:
@@ -384,12 +389,28 @@ def main():
         raise SystemExit("--rate300 goes with apply4224 or putback4224, and not with --no-meta. Nothing was sent.")
     if a.only_24p and a.what != "apply":
         raise SystemExit("--only-24p goes with apply (the put back L6 puts back either sensor step). Nothing was sent.")
+    if a.og60 and a.what not in ("apply", "putback"):
+        raise SystemExit("--og60 goes with apply or putback (or run og60 / og60-putback standalone). Nothing was sent.")
+    if a.hs422 and not (a.og60 and a.what in ("apply", "putback")):
+        raise SystemExit("--hs422 goes with apply/putback --og60 (or run hs422 / hs422-putback standalone). Nothing was sent.")
+    if a.only_24p and a.og60:
+        raise SystemExit("--only-24p uses O5 (0x8c0 only) and cannot drive 59.94p/50p (0x820). Nothing was sent.")
     if a.no_meta:
         steps = tuple({"L19": "N19", "K19": "J19"}.get(k, k) for k in steps)
     if a.rate300:
         steps = tuple({"K19": "R19", "K20": "R20"}.get(k, k) for k in steps)
     if a.only_24p:
         steps = tuple("O5" if k == "L5" else k for k in steps)
+    if a.og60:
+        extra = ("Y19", "Z19") if (a.hs422 and a.what == "apply") else ("Y19",) if a.what == "apply" else ("Z20", "Y20") if a.hs422 else ("Y20",)
+        out_steps = []
+        for k in steps:
+            if a.what == "putback" and k == "L20":
+                out_steps.extend(extra)
+            out_steps.append(k)
+            if a.what == "apply" and k in ("L19", "N19"):
+                out_steps.extend(extra)
+        steps = tuple(out_steps)
     with_screen = not a.no_screen
     if state and with_screen:
         steps = steps + STEPS["screen"] if a.what in APPLIES else STEPS["screen-putback"] + steps

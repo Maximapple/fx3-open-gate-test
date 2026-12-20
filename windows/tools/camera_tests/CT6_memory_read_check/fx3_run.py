@@ -92,9 +92,15 @@ WRITE_STEPS = {
     # block and movie mode froze (repo issue 11). apply4224 uses N16; N17 also puts back D16.
     "N16": ("libJit_fx3_N16.so", "2daad0aab3ad7e66915d7c45468fbff377078787ccc1df4d56ca871253ed534f", "apply the output planes dmm7slot_fx3_v2 (twelve words: D16's ten, and the HD layout's last 0x3f6 slot as an 8 KB spacer so that both layouts fit and every plane holds the picture)"),
     "N17": ("libJit_fx3_N17.so", "3a9a9c764d2bffe53d0366944c438b015b7b57c815191997addd3c16c4764704", "put back the output planes dmm7slot_fx3_v2 (also D16's ten words)"),
+    # 12MP 3840x2560 59.94p / 50p open gate (OFFLINE-EMULATED ONLY - not yet tested on physical hardware; FX3 7.02 and FX3A 2.02).
+    # Layered on L19 (ogfile2560_hs_s_fx3_v3) + L5 (ogsq_fx3_v2, which already drives 0x820 at 59.94 / 50 fps under 1/72 MHz timing).
+    "Y19": ("libJit_fx3_Y19.so", "be116dffb8c9dfa015dbef625b828a628cadc78ae11d0c08b219f3cb09523ae8", "apply 3840x2560 59.94p/50p descriptors and profiles ogfile2560_60p_fx3_v1 (90 av-cam.bin sites, on L19; OFFLINE-EMULATED ONLY)"),
+    "Y20": ("libJit_fx3_Y20.so", "bfb7196d36d1cf0de6d04d7ec014f17309f298d0a9d8ffa0a343bf3598274fd4", "put back ogfile2560_60p_fx3_v1 (OFFLINE-EMULATED ONLY)"),
+    "Z19": ("libJit_fx3_Z19.so", "b55cfe067f2b3e10b69f913c7d5f6c0f33b2bd1925cbb434a57c83b800583a70", "apply encoder LD memory bump encmem_fx3_v1 (unit_table row 3 LD 0x474 -> 0x486, 100.8 MB; OFFLINE-EMULATED ONLY)"),
+    "Z20": ("libJit_fx3_Z20.so", "ca3155a2b2a3db057de29338a307005b003c5f1ca0067e612eba9ab1f29e0752", "put back encmem_fx3_v1 (OFFLINE-EMULATED ONLY)"),
 }
 PINS.update({k: v[:2] for k, v in WRITE_STEPS.items()})
-LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
+LEVELS.update({k: {"L": 200, "S": 300, "N": 500, "P": 600, "I": 700, "O": 800, "H": 900, "D": 1000, "K": 1100, "J": 1200, "R": 1300, "Y": 1400, "Z": 1500}[k[0]] + int(k[1:]) for k in WRITE_STEPS})
 WHICH = "check"
 FIT_4224 = [4240, 2816, 8, 0, 4224, 2816, 0, 0, 0, 0]   # the second scaler's block in the 4224x2816 state (build/build_og_fx3_native.py, the firmware's own fit)
 # Libraries this kit published before and no longer runs. With PINS they are the files a run may delete from the camera's service partition

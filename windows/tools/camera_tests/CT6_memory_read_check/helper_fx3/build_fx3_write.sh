@@ -64,6 +64,11 @@ done
 for L in 16 17; do
   "${CC[@]}" -DLEVEL=$L '-DWORDS_H="expected_words_dmm7slot_fx3_v2.h"' readcheck.c "$SEN" -o "$H/libJit_fx3_N$L.so"
 done
+# Y19 / Y20 (ogfile2560_60p_fx3_v1) and Z19 / Z20 (encmem_fx3_v1): 3840x2560 59.94p / 50p (OFFLINE-EMULATED ONLY - not yet tested on physical hardware).
+for L in 19 20; do
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_ogfile2560_60p_fx3_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx3_Y$L.so"
+  "${CC[@]}" -DLEVEL=$L '-DMP_H="expected_mp_encmem_fx3_v1.h"' -DAVCAM_PHYS=0x401000000UL readcheck.c -o "$H/libJit_fx3_Z$L.so"
+done
 cd "$H"
 for L in 5 6 16 17 19 20; do echo "$(sha256sum libJit_fx3_L$L.so | cut -d' ' -f1) $(stat -c %s libJit_fx3_L$L.so) level $L"; done
-for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17; do echo "$(sha256sum libJit_fx3_$N.so | cut -d' ' -f1) $(stat -c %s libJit_fx3_$N.so) step $N"; done
+for N in N19 N20 S16 S17 P29 P30 I19 I20 O5 H5 H6 D16 D17 K16 K17 K19 K20 J19 R19 R20 N16 N17 Y19 Y20 Z19 Z20; do echo "$(sha256sum libJit_fx3_$N.so | cut -d' ' -f1) $(stat -c %s libJit_fx3_$N.so) step $N"; done
