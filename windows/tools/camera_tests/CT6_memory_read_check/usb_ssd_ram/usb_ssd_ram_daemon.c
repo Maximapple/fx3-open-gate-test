@@ -75,6 +75,25 @@ struct scsi_patch_entry {
     const char *tag;
 };
 
+struct usb_host_state {
+    int otg_fd;
+    int bp_fd;
+    int remote_started;
+    int im_pid;
+    int im_otg_fd;
+};
+
+struct scsi_patch_backup {
+    int active;
+    int devinfo_flipped;
+    uint8_t word_patched[5];
+    uint64_t mcmn_base;
+    uint64_t devinfo_open_addr;
+    uint64_t orig_open_fn;
+    uint64_t new_open_fn;
+    char target_path[24];
+};
+
 static const struct scsi_patch_entry g_patches[5] = {
     { MCMN_PATCH_ADRP_OFF, MCMN_PATCH_ADRP_ORIG, MCMN_PATCH_ADRP_NEW, "ADRP-SDA" },
     { MCMN_PATCH_ADD_OFF,  MCMN_PATCH_ADD_ORIG,  MCMN_PATCH_ADD_NEW,  "ADD-SDA"  },
@@ -356,7 +375,8 @@ static uint64_t find_im_svc0_addr(int im_pid, int fd_mem) {
 }
 
 static int ptrace_run_ioctl(pid_t tid, uint64_t svc_va, const struct ssd_aarch64_regs *base_regs,
-                            int fd, unsigned long req, uint64_t arg, long *out_ret) {
+                            int fd, unsigned long req, uint64_t arg, long *out_ret, int *out_dead) {
+    if (out_dead) *out_dead = 0;
     struct ssd_aarch64_regs r = *base_regs;
     r.pc = svc_va;
     r.regs[0] = (uint64_t)(int64_t)fd;
@@ -364,38 +384,79 @@ static int ptrace_run_ioctl(pid_t tid, uint64_t svc_va, const struct ssd_aarch64
     r.regs[2] = arg;
     r.regs[8] = (uint64_t)__NR_ioctl;
     struct iovec iov = { .iov_base = &r, .iov_len = sizeof(r) };
-    if (ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) return -1;
+    if (ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) {
+        int e = errno;
+        log_msg("  ptrace ioctl req=0x%lx SETREGSET failed errno=%d", req, e);
+        if (out_dead && e == ESRCH) *out_dead = 1;
+        return -1;
+    }
 
     for (int phase = 0; phase < 2; phase++) {
         int sig = 0;
         int hit = 0;
         for (int guard = 0; guard < 16; guard++) {
-            if (ptrace(PTRACE_SYSCALL, tid, NULL, (void *)(uintptr_t)sig) != 0) return -2;
+            if (ptrace(PTRACE_SYSCALL, tid, NULL, (void *)(uintptr_t)sig) != 0) {
+                int e = errno;
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d PTRACE_SYSCALL failed errno=%d",
+                        req, phase, guard, e);
+                if (out_dead && e == ESRCH) *out_dead = 1;
+                return -2;
+            }
             int st = 0;
-            if (waitpid(tid, &st, __WALL) < 0) return -3;
-            if (!WIFSTOPPED(st)) return -4;
+            if (waitpid(tid, &st, __WALL) < 0) {
+                int e = errno;
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d waitpid failed errno=%d",
+                        req, phase, guard, e);
+                if (out_dead && (e == ECHILD || e == ESRCH)) *out_dead = 1;
+                return -3;
+            }
+            if (WIFEXITED(st)) {
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d tracee exited code=%d",
+                        req, phase, guard, WEXITSTATUS(st));
+                if (out_dead) *out_dead = 1;
+                return -4;
+            }
+            if (WIFSIGNALED(st)) {
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d tracee killed sig=%d",
+                        req, phase, guard, WTERMSIG(st));
+                if (out_dead) *out_dead = 1;
+                return -4;
+            }
+            if (!WIFSTOPPED(st)) {
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d unexpected wait status=0x%x",
+                        req, phase, guard, st);
+                return -4;
+            }
             int ws = WSTOPSIG(st);
             if (ws == (SIGTRAP | 0x80)) { hit = 1; break; }
-            sig = (ws == SIGSTOP || ws == SIGTRAP) ? 0 : ws;
+            if (ws == SIGSTOP || ws == SIGTRAP) {
+                sig = 0;
+            } else {
+                log_msg("  ptrace ioctl req=0x%lx phase=%d guard=%d forwarding unrelated stop sig=%d",
+                        req, phase, guard, ws);
+                sig = ws;
+            }
         }
-        if (!hit) return -5;
+        if (!hit) {
+            log_msg("  ptrace ioctl req=0x%lx phase=%d syscall stop guard exhausted", req, phase);
+            return -5;
+        }
     }
-    if (ptrace(PTRACE_GETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) return -6;
+    if (ptrace(PTRACE_GETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) {
+        int e = errno;
+        log_msg("  ptrace ioctl req=0x%lx GETREGSET failed errno=%d", req, e);
+        if (out_dead && e == ESRCH) *out_dead = 1;
+        return -6;
+    }
     if (out_ret) *out_ret = (long)(int64_t)r.regs[0];
     return 0;
 }
 
-static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
-    uint64_t svc_va = find_im_svc0_addr(im_pid, fd_mem);
-    if (!svc_va || (svc_va & 3ULL) != 0) {
-        log_msg("  ptrace: no aligned svc #0 found in im.elf libc");
-        return -1;
-    }
-
-    pid_t chosen = -1;
-    struct ssd_aarch64_regs orig_regs;
-    memset(&orig_regs, 0, sizeof(orig_regs));
-    int was_erestart = 0;
+static int ptrace_attach_im_tid(int im_pid, pid_t *out_tid, struct ssd_aarch64_regs *out_regs,
+                                int *out_erestart) {
+    *out_tid = -1;
+    memset(out_regs, 0, sizeof(*out_regs));
+    *out_erestart = 0;
 
     char taskdir[64];
     snprintf(taskdir, sizeof(taskdir), "/proc/%d/task", im_pid);
@@ -413,18 +474,33 @@ static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
     }
     if (ncand == 0) cand[ncand++] = (pid_t)im_pid;
 
-    for (int pass = 0; pass < 2 && chosen < 0; pass++) {
+    int last_err = 0;
+    for (int pass = 0; pass < 2 && *out_tid < 0; pass++) {
         for (int i = 0; i < ncand; i++) {
             pid_t t = cand[i];
-            if (ptrace(PTRACE_ATTACH, t, NULL, NULL) != 0) continue;
+            if (ptrace(PTRACE_ATTACH, t, NULL, NULL) != 0) {
+                last_err = errno;
+                continue;
+            }
             int st = 0;
-            if (waitpid(t, &st, __WALL) < 0 || !WIFSTOPPED(st)) {
-                (void)ptrace(PTRACE_DETACH, t, NULL, NULL);
+            if (waitpid(t, &st, __WALL) < 0) {
+                last_err = errno;
+                if (last_err != ECHILD && last_err != ESRCH) {
+                    (void)ptrace(PTRACE_DETACH, t, NULL, NULL);
+                }
+                continue;
+            }
+            if (!WIFSTOPPED(st)) {
+                log_msg("  ptrace attach tid=%d did not stop (status=0x%x)", (int)t, st);
+                if (!WIFEXITED(st) && !WIFSIGNALED(st)) {
+                    (void)ptrace(PTRACE_DETACH, t, NULL, NULL);
+                }
                 continue;
             }
             struct ssd_aarch64_regs rr;
             struct iovec iov = { .iov_base = &rr, .iov_len = sizeof(rr) };
             if (ptrace(PTRACE_GETREGSET, t, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) {
+                last_err = errno;
                 (void)ptrace(PTRACE_DETACH, t, NULL, NULL);
                 continue;
             }
@@ -434,20 +510,54 @@ static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
                 (void)ptrace(PTRACE_DETACH, t, NULL, NULL);
                 continue;
             }
-            chosen = t;
-            orig_regs = rr;
-            was_erestart = er;
+            *out_tid = t;
+            *out_regs = rr;
+            *out_erestart = er;
             break;
         }
     }
-    if (chosen < 0) {
-        log_msg("  ptrace attach failed errno=%d", errno);
+    if (*out_tid < 0) {
+        log_msg("  ptrace attach failed errno=%d", last_err);
+        return -1;
+    }
+    if (ptrace(PTRACE_SETOPTIONS, *out_tid, NULL, (void *)(uintptr_t)PTRACE_O_TRACESYSGOOD) != 0) {
+        log_msg("  ptrace SETOPTIONS tid=%d errno=%d", (int)*out_tid, errno);
+    }
+    return 0;
+}
+
+static void ptrace_restore_and_detach(pid_t tid, struct ssd_aarch64_regs *orig_regs,
+                                      int was_erestart, int tracee_dead) {
+    if (tracee_dead) {
+        log_msg("  ptrace tid=%d already exited/signaled; skipping restore/detach", (int)tid);
+        return;
+    }
+    if (was_erestart) orig_regs->regs[0] = (uint64_t)(int64_t)-4; /* -EINTR */
+    struct iovec iov = { .iov_base = orig_regs, .iov_len = sizeof(*orig_regs) };
+    if (ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &iov) != 0) {
+        log_msg("  WARN: ptrace restore SETREGSET tid=%d errno=%d", (int)tid, errno);
+    }
+    if (ptrace(PTRACE_DETACH, tid, NULL, NULL) != 0) {
+        log_msg("  WARN: ptrace DETACH tid=%d errno=%d", (int)tid, errno);
+    }
+}
+
+static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
+    uint64_t svc_va = find_im_svc0_addr(im_pid, fd_mem);
+    if (!svc_va || (svc_va & 3ULL) != 0) {
+        log_msg("  ptrace: no aligned svc #0 found in im.elf libc");
+        return -1;
+    }
+
+    pid_t chosen = -1;
+    struct ssd_aarch64_regs orig_regs;
+    int was_erestart = 0;
+    if (ptrace_attach_im_tid(im_pid, &chosen, &orig_regs, &was_erestart) != 0) {
         return -2;
     }
 
-    (void)ptrace(PTRACE_SETOPTIONS, chosen, NULL, (void *)(uintptr_t)PTRACE_O_TRACESYSGOOD);
-
     int rc = -3;
+    int dead = 0;
     long r0 = -999, r1 = -999, r2 = -999;
     uint64_t scratch = (orig_regs.sp > 256ULL) ? ((orig_regs.sp - 128ULL) & ~15ULL) : 0ULL;
     uint8_t saved[16], payload[16];
@@ -458,22 +568,47 @@ static int remote_otgcore_start_host(int im_pid, int fd_mem, int im_fd) {
     if (scratch > 0x10000ULL &&
         mem_rd(fd_mem, scratch, saved, sizeof(saved)) == 0) {
         if (mem_wr(fd_mem, scratch, payload, sizeof(payload)) == 0) {
-            int e0 = ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_STOP, 0ULL, &r0);
-            int e1 = (e0 == 0) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_SET_SPEED, scratch, &r1) : -1;
-            int e2 = (e1 == 0) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_START_HOST, 0ULL, &r2) : -1;
+            int e0 = ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_STOP, 0ULL, &r0, &dead);
+            int e1 = (e0 == 0 && !dead) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_SET_SPEED, scratch, &r1, &dead) : -1;
+            int e2 = (e1 == 0 && !dead) ? ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_START_HOST, 0ULL, &r2, &dead) : -1;
             rc = (e0 == 0 && e1 == 0 && e2 == 0) ? 0 : -4;
         }
-        (void)mem_wr(fd_mem, scratch, saved, sizeof(saved));
+        if (!dead) (void)mem_wr(fd_mem, scratch, saved, sizeof(saved));
     }
 
-    if (was_erestart) orig_regs.regs[0] = (uint64_t)(int64_t)-4; /* -EINTR */
-    struct iovec iov = { .iov_base = &orig_regs, .iov_len = sizeof(orig_regs) };
-    (void)ptrace(PTRACE_SETREGSET, chosen, (void *)(uintptr_t)NT_PRSTATUS, &iov);
-    (void)ptrace(PTRACE_DETACH, chosen, NULL, NULL);
+    ptrace_restore_and_detach(chosen, &orig_regs, was_erestart, dead);
 
-    log_msg("  remote ioctl tid=%d fd=%d rc=%d stop=%ld spd6=%ld host=%ld",
-            (int)chosen, im_fd, rc, r0, r1, r2);
+    log_msg("  remote ioctl tid=%d fd=%d rc=%d stop=%ld spd6=%ld host=%ld dead=%d",
+            (int)chosen, im_fd, rc, r0, r1, r2, dead);
     return (rc == 0 && r2 == 0) ? 0 : -5;
+}
+
+static int remote_otgcore_stop(int im_pid, int im_fd) {
+    char mp[64];
+    snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
+    int fd_mem = open(mp, O_RDWR);
+    if (fd_mem < 0) {
+        log_msg("  remote STOP: open %s errno=%d", mp, errno);
+        return -1;
+    }
+    uint64_t svc_va = find_im_svc0_addr(im_pid, fd_mem);
+    close(fd_mem);
+    if (!svc_va || (svc_va & 3ULL) != 0) {
+        log_msg("  remote STOP: no aligned svc #0 found in im.elf libc");
+        return -2;
+    }
+    pid_t chosen = -1;
+    struct ssd_aarch64_regs orig_regs;
+    int was_erestart = 0;
+    if (ptrace_attach_im_tid(im_pid, &chosen, &orig_regs, &was_erestart) != 0) {
+        return -3;
+    }
+    int dead = 0;
+    long r0 = -999;
+    int e0 = ptrace_run_ioctl(chosen, svc_va, &orig_regs, im_fd, OTGCORE_IOCTL_STOP, 0ULL, &r0, &dead);
+    ptrace_restore_and_detach(chosen, &orig_regs, was_erestart, dead);
+    log_msg("  remote STOP tid=%d fd=%d rc=%d stop=%ld dead=%d", (int)chosen, im_fd, e0, r0, dead);
+    return (e0 == 0 && r0 == 0) ? 0 : -4;
 }
 
 /* ======================== Slot Discovery & Guarded RAM Patch ======================== */
@@ -533,7 +668,84 @@ static int discover_target_slot_path(int fd_mem, uint64_t mcfg_base, char *out_p
     return 0;
 }
 
-static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char *target_path) {
+static int restore_slot_from_scsi_in_ram(int im_pid, struct scsi_patch_backup *bk) {
+    if (!bk || !bk->active || im_pid <= 0) return 0;
+    char mp[64];
+    snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
+    int fd_mem = open(mp, O_RDWR);
+    if (fd_mem < 0) {
+        log_msg("  WARN: restore open %s errno=%d", mp, errno);
+        return -1;
+    }
+
+    int rc = 0;
+    if (bk->devinfo_flipped) {
+        uint64_t cur_fn = 0;
+        if (mem_rd64(fd_mem, bk->devinfo_open_addr, &cur_fn) != 0) {
+            log_msg("  WARN: restore read devinfo %s failed", bk->target_path);
+            rc = -2;
+        } else if (cur_fn == bk->new_open_fn) {
+            if (mem_wr64(fd_mem, bk->devinfo_open_addr, bk->orig_open_fn) != 0) {
+                log_msg("  WARN: restore write devinfo %s failed errno=%d", bk->target_path, errno);
+                rc = -3;
+            } else {
+                uint64_t rb_fn = 0;
+                if (mem_rd64(fd_mem, bk->devinfo_open_addr, &rb_fn) != 0 || rb_fn != bk->orig_open_fn) {
+                    log_msg("  WARN: restore verify devinfo %s failed", bk->target_path);
+                    rc = -4;
+                } else {
+                    bk->devinfo_flipped = 0;
+                    log_msg("  restored devinfo %s open -> 0x%llx",
+                            bk->target_path, (unsigned long long)(bk->orig_open_fn - bk->mcmn_base));
+                }
+            }
+        } else {
+            log_msg("  WARN: restore skipped devinfo %s (changed externally: 0x%llx)",
+                    bk->target_path, (unsigned long long)cur_fn);
+        }
+    }
+
+    int words_restored = 0;
+    int words_needed = 0;
+    for (int i = 0; i < 5; i++) {
+        if (!bk->word_patched[i]) continue;
+        words_needed++;
+        uint32_t cur = 0;
+        uint64_t addr = bk->mcmn_base + g_patches[i].off;
+        if (mem_rd32(fd_mem, addr, &cur) != 0) {
+            log_msg("  WARN: restore read %s failed", g_patches[i].tag);
+            rc = -5;
+            continue;
+        }
+        if (cur == g_patches[i].repl) {
+            if (mem_wr32(fd_mem, addr, g_patches[i].orig) != 0) {
+                log_msg("  WARN: restore write %s failed errno=%d", g_patches[i].tag, errno);
+                rc = -6;
+                continue;
+            }
+            uint32_t rb = 0;
+            if (mem_rd32(fd_mem, addr, &rb) != 0 || rb != g_patches[i].orig) {
+                log_msg("  WARN: restore verify %s failed", g_patches[i].tag);
+                rc = -7;
+                continue;
+            }
+            bk->word_patched[i] = 0;
+            words_restored++;
+        } else {
+            log_msg("  WARN: restore skipped %s (changed externally: 0x%08x)", g_patches[i].tag, cur);
+        }
+    }
+    if (words_needed > 0) {
+        log_msg("  restored scsi_open RAM words: %d/%d", words_restored, words_needed);
+    }
+    if (rc == 0) bk->active = 0;
+    close(fd_mem);
+    return rc;
+}
+
+static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char *target_path,
+                                     struct scsi_patch_backup *bk) {
+    memset(bk, 0, sizeof(*bk));
     uint64_t dev_arr = 0;
     uint32_t dev_cnt = 0;
     if (mem_rd64(fd_mem, mcmn_base + MCMN_DEVINFO_PTR_OFF, &dev_arr) != 0 ||
@@ -593,6 +805,12 @@ static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char 
         }
     }
 
+    bk->mcmn_base = mcmn_base;
+    bk->devinfo_open_addr = match_ent + 0x18ULL;
+    bk->orig_open_fn = fn_rm_open;
+    bk->new_open_fn = fn_scsi_open;
+    snprintf(bk->target_path, sizeof(bk->target_path), "%s", target_path);
+
     /* 3. Write & verify all 5 code words first (so devinfo is never flipped on failure). */
     for (int i = 0; i < 5; i++) {
         uint32_t cur = 0;
@@ -602,6 +820,8 @@ static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char 
                 log_msg("  ERR: patch %s write failed errno=%d", g_patches[i].tag, errno);
                 return -9;
             }
+            bk->word_patched[i] = 1u;
+            bk->active = 1;
         }
         uint32_t rb = 0;
         if (mem_rd32(fd_mem, mcmn_base + g_patches[i].off, &rb) != 0 || rb != g_patches[i].repl) {
@@ -617,6 +837,8 @@ static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char 
             log_msg("  ERR: devinfo open write failed errno=%d", errno);
             return -11;
         }
+        bk->devinfo_flipped = 1;
+        bk->active = 1;
     }
     uint64_t rb_fn = 0;
     if (mem_rd64(fd_mem, match_ent + 0x18ULL, &rb_fn) != 0 || rb_fn != fn_scsi_open) {
@@ -694,20 +916,194 @@ static void log_ssd_usb_diagnostics(void) {
     }
 }
 
+/* ======================== Strict exFAT Disk Validation ======================== */
+static uint32_t rd_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint64_t rd_le64(const uint8_t *p) {
+    return (uint64_t)rd_le32(p) | ((uint64_t)rd_le32(p + 4) << 32);
+}
+
+static int read_sector_checked(int fd, uint64_t disk_bytes, uint64_t lba, uint8_t *out) {
+    if (disk_bytes < 512ULL || lba > (disk_bytes - 512ULL) / 512ULL) return -1;
+    off_t off = (off_t)(lba * 512ULL);
+    return (pread(fd, out, 512, off) == 512) ? 0 : -1;
+}
+
+static int is_exfat_vbr(const uint8_t *sec) {
+    return (memcmp(sec + 3, "EXFAT   ", 8) == 0);
+}
+
+static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size_t kind_cap) {
+    if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "unknown");
+    uint8_t sec0[512];
+    if (read_sector_checked(fd, disk_bytes, 0ULL, sec0) != 0) {
+        if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "unreadable_lba0");
+        return -1;
+    }
+
+    /* (a) Superfloppy: exFAT VBR directly at LBA 0. */
+    if (is_exfat_vbr(sec0)) {
+        if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "superfloppy");
+        return 1;
+    }
+
+    if (sec0[510] != 0x55u || sec0[511] != 0xaau) {
+        if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "no_mbr_sig");
+        return 0;
+    }
+
+    /* (b) Standard MBR partition entries (4 entries at offset 446). */
+    int has_protective_gpt = 0;
+    for (int i = 0; i < 4; i++) {
+        const uint8_t *pe = sec0 + 446 + i * 16;
+        uint8_t ptype = pe[4];
+        uint32_t lba_start = rd_le32(pe + 8);
+        uint32_t lba_count = rd_le32(pe + 12);
+        if (ptype == 0xeeu && lba_start != 0u) {
+            has_protective_gpt = 1;
+            continue;
+        }
+        if (ptype == 0u || lba_start == 0u || lba_count == 0u) continue;
+        uint8_t vbr[512];
+        if (read_sector_checked(fd, disk_bytes, (uint64_t)lba_start, vbr) == 0 && is_exfat_vbr(vbr)) {
+            if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "mbr_p%d", i + 1);
+            return 1;
+        }
+    }
+
+    /* (c) Protective MBR (0xEE) -> GPT header at LBA 1 (bounded <= 128 entries). */
+    if (has_protective_gpt) {
+        uint8_t gpt[512];
+        if (read_sector_checked(fd, disk_bytes, 1ULL, gpt) == 0 &&
+            memcmp(gpt, "EFI PART", 8) == 0) {
+            uint64_t entry_lba = rd_le64(gpt + 72);
+            uint32_t num_entries = rd_le32(gpt + 80);
+            uint32_t entry_size = rd_le32(gpt + 84);
+            if (num_entries > 128u) num_entries = 128u;
+            if (entry_lba >= 2ULL && entry_size >= 128u && entry_size <= 4096u) {
+                for (uint32_t i = 0; i < num_entries; i++) {
+                    uint64_t byte_off = entry_lba * 512ULL + (uint64_t)i * (uint64_t)entry_size;
+                    if (byte_off > disk_bytes || disk_bytes - byte_off < 128ULL) break;
+                    uint8_t ent[128];
+                    if (pread(fd, ent, sizeof(ent), (off_t)byte_off) != (ssize_t)sizeof(ent)) break;
+                    int zero_guid = 1;
+                    for (int g = 0; g < 16; g++) {
+                        if (ent[g] != 0u) { zero_guid = 0; break; }
+                    }
+                    if (zero_guid) continue;
+                    uint64_t first_lba = rd_le64(ent + 32);
+                    uint64_t last_lba  = rd_le64(ent + 40);
+                    if (first_lba == 0ULL || last_lba < first_lba) continue;
+                    uint8_t vbr[512];
+                    if (read_sector_checked(fd, disk_bytes, first_lba, vbr) == 0 && is_exfat_vbr(vbr)) {
+                        if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "gpt_p%u", i + 1u);
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+
+    if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "non_exfat");
+    return 0;
+}
+
+/* ======================== UDC Cable Check & Disk Monitors ======================== */
+static int check_udc_disconnected(int timeout_sec) {
+    int waited = 0;
+    for (;;) {
+        DIR *dir = opendir("/sys/class/udc");
+        if (!dir) {
+            log_msg("  udc check: no /sys/class/udc directory (continuing)");
+            return 1;
+        }
+        int saw_state_file = 0;
+        int still_attached = 0;
+        char attached_name[64];
+        char attached_state[64];
+        char last_state[64];
+        attached_name[0] = '\0';
+        attached_state[0] = '\0';
+        last_state[0] = '\0';
+
+        struct dirent *de;
+        while ((de = readdir(dir)) != NULL) {
+            if (de->d_name[0] == '.') continue;
+            char p[320], st[64];
+            snprintf(p, sizeof(p), "/sys/class/udc/%s/state", de->d_name);
+            if (read_sysfs_trim(p, st, sizeof(st)) != 0) continue;
+            saw_state_file = 1;
+            snprintf(last_state, sizeof(last_state), "%s", st);
+            if (strcmp(st, "configured") == 0 || strcmp(st, "attached") == 0) {
+                still_attached = 1;
+                snprintf(attached_name, sizeof(attached_name), "%s", de->d_name);
+                snprintf(attached_state, sizeof(attached_state), "%s", st);
+                break;
+            }
+        }
+        closedir(dir);
+
+        if (!saw_state_file) {
+            log_msg("  udc check: no /sys/class/udc/*/state file (continuing)");
+            return 1;
+        }
+        if (!still_attached) {
+            log_msg("  udc check: disconnected (state=%s)", last_state);
+            return 1;
+        }
+        if (waited >= timeout_sec || g_stop) {
+            log_msg("  ERR: PC USB cable still connected (udc=%s state=%s)",
+                    attached_name, attached_state);
+            return 0;
+        }
+        sleep(1);
+        waited++;
+    }
+}
+
 static int sda_present_ro(void) {
     char tmp[32];
     if (read_sysfs_trim("/sys/block/sda/size", tmp, sizeof(tmp)) != 0) return 0;
     return (strtoull(tmp, NULL, 10) > 0ULL) ? 1 : 0;
 }
 
-static void teardown_usb(int otg_fd, int bp_fd) {
-    if (otg_fd >= 0) {
-        (void)ioctl(otg_fd, OTGCORE_IOCTL_STOP);
-        close(otg_fd);
+static int scan_other_sd_disk(char *out_name, size_t cap) {
+    if (out_name && cap > 0) out_name[0] = '\0';
+    DIR *dir = opendir("/sys/block");
+    if (!dir) return 0;
+    int found = 0;
+    struct dirent *de;
+    while ((de = readdir(dir)) != NULL) {
+        if (strncmp(de->d_name, "sd", 2) != 0) continue;
+        if (strcmp(de->d_name, "sda") == 0) continue;
+        char p[320], tmp[32];
+        snprintf(p, sizeof(p), "/sys/block/%s/size", de->d_name);
+        if (read_sysfs_trim(p, tmp, sizeof(tmp)) != 0) continue;
+        if (strtoull(tmp, NULL, 10) > 0ULL) {
+            if (out_name && cap > 0) snprintf(out_name, cap, "%s", de->d_name);
+            found = 1;
+            break;
+        }
     }
-    if (bp_fd >= 0) {
-        (void)ioctl(bp_fd, BUSPWR_IOCTL_SET_ROLE, 1UL);
-        close(bp_fd);
+    closedir(dir);
+    return found;
+}
+
+static void teardown_usb(struct usb_host_state *hs) {
+    if (hs->otg_fd >= 0) {
+        (void)ioctl(hs->otg_fd, OTGCORE_IOCTL_STOP);
+        close(hs->otg_fd);
+        hs->otg_fd = -1;
+    } else if (hs->remote_started && hs->im_pid > 0 && hs->im_otg_fd >= 0) {
+        (void)remote_otgcore_stop(hs->im_pid, hs->im_otg_fd);
+        hs->remote_started = 0;
+    }
+    if (hs->bp_fd >= 0) {
+        (void)ioctl(hs->bp_fd, BUSPWR_IOCTL_SET_ROLE, 1UL);
+        close(hs->bp_fd);
+        hs->bp_fd = -1;
     }
     (void)write_sysfs_str(USB_PWR_CTRL_PATH, "auto");
 }
@@ -754,36 +1150,50 @@ int main(void) {
     log_msg("[1] checking stock Sony USB3/SCSI kernel modules");
     ensure_stock_usb_kmods();
 
-    /* Countdown for user to unplug host PC USB-C cable. */
+    /* Countdown + UDC state check before switching to host mode. */
     log_msg("[2] unplug PC USB-C cable (switching to USB3 host in 6s)");
     for (int s = 6; s > 0 && !g_stop; s--) sleep(1);
     if (g_stop) { close(fd_mem); return 0; }
 
+    if (!check_udc_disconnected(10)) {
+        log_msg("OUTCOME: REFUSED_USB_HOST_CABLE_ATTACHED");
+        close(fd_mem);
+        tally_blink(5, 80);
+        return 2;
+    }
+
     int prc = write_sysfs_str(USB_PWR_CTRL_PATH, "on");
-    int bp_fd = open("/dev/usb/buspwr", O_RDWR);
-    int brc = (bp_fd >= 0) ? ioctl(bp_fd, BUSPWR_IOCTL_SET_ROLE, 2UL) : -1;
+    struct usb_host_state hs = {
+        .otg_fd = -1,
+        .bp_fd = open("/dev/usb/buspwr", O_RDWR),
+        .remote_started = 0,
+        .im_pid = im_pid,
+        .im_otg_fd = -1,
+    };
+    int brc = (hs.bp_fd >= 0) ? ioctl(hs.bp_fd, BUSPWR_IOCTL_SET_ROLE, 2UL) : -1;
     usleep(300000u);
 
     int host_ok = 0;
-    int otg_fd = open("/dev/usb/otgcore", O_RDWR);
-    if (otg_fd >= 0) {
-        int r0 = ioctl(otg_fd, OTGCORE_IOCTL_STOP);
+    hs.otg_fd = open("/dev/usb/otgcore", O_RDWR);
+    if (hs.otg_fd >= 0) {
+        int r0 = ioctl(hs.otg_fd, OTGCORE_IOCTL_STOP);
         uint8_t mode = 6u;
-        int r1 = ioctl(otg_fd, OTGCORE_IOCTL_SET_SPEED, &mode);
-        int r2 = ioctl(otg_fd, OTGCORE_IOCTL_START_HOST);
+        int r1 = ioctl(hs.otg_fd, OTGCORE_IOCTL_SET_SPEED, &mode);
+        int r2 = ioctl(hs.otg_fd, OTGCORE_IOCTL_START_HOST);
         log_msg("  direct host pwr=%d src=%d stop=%d spd6=%d host=%d errno=%d",
                 prc, brc, r0, r1, r2, errno);
         host_ok = (r2 == 0);
     } else {
-        int im_otg_fd = find_im_otgcore_fd(im_pid);
-        log_msg("  otgcore held by im.elf fd=%d (pwr=%d src=%d)", im_otg_fd, prc, brc);
-        if (im_otg_fd >= 0) {
-            host_ok = (remote_otgcore_start_host(im_pid, fd_mem, im_otg_fd) == 0);
+        hs.im_otg_fd = find_im_otgcore_fd(im_pid);
+        log_msg("  otgcore held by im.elf fd=%d (pwr=%d src=%d)", hs.im_otg_fd, prc, brc);
+        if (hs.im_otg_fd >= 0) {
+            host_ok = (remote_otgcore_start_host(im_pid, fd_mem, hs.im_otg_fd) == 0);
+            if (host_ok) hs.remote_started = 1;
         }
     }
     if (!host_ok) {
         log_msg("OUTCOME: FAIL_USB_HOST");
-        teardown_usb(otg_fd, bp_fd);
+        teardown_usb(&hs);
         close(fd_mem);
         tally_blink(5, 80);
         return 2;
@@ -791,6 +1201,7 @@ int main(void) {
 
     log_msg("[3] waiting up to 30s for /dev/sda (exFAT USB-C SSD)");
     int sda_ok = 0;
+    int sda_refused = 0;
     uint64_t ssd_bytes = 0;
     for (int s = 30; s > 0 && !g_stop; s--) {
         tally_set((s & 1) ? 1 : 0);
@@ -799,15 +1210,17 @@ int main(void) {
             uint64_t sz = 0;
             if (ioctl(sfd, BLKGETSIZE64, &sz) == 0 && sz > 0) {
                 ssd_bytes = sz;
-                uint8_t sec0[512];
-                if (pread(sfd, sec0, 512, 0) == 512) {
-                    int is_exfat = (memcmp(sec0 + 3, "EXFAT   ", 8) == 0);
-                    log_msg("  detected /dev/sda %.2f GB sig=%02X%02X p0=%02X exfat=%d",
-                            (double)ssd_bytes / (1024.0 * 1024.0 * 1024.0),
-                            sec0[510], sec0[511], sec0[446 + 4], is_exfat);
+                char fs_kind[32];
+                int ex_rc = validate_exfat_disk(sfd, ssd_bytes, fs_kind, sizeof(fs_kind));
+                log_msg("  detected /dev/sda %.2f GB exfat=%d kind=%s",
+                        (double)ssd_bytes / (1024.0 * 1024.0 * 1024.0),
+                        (ex_rc > 0) ? 1 : 0, fs_kind);
+                close(sfd);
+                if (ex_rc <= 0) {
+                    sda_refused = 1;
+                    break;
                 }
                 sda_ok = 1;
-                close(sfd);
                 log_ssd_usb_diagnostics();
                 break;
             }
@@ -817,9 +1230,17 @@ int main(void) {
     }
     tally_set(0);
 
+    if (sda_refused) {
+        log_msg("OUTCOME: REFUSED_NON_EXFAT_SSD");
+        teardown_usb(&hs);
+        close(fd_mem);
+        tally_blink(5, 80);
+        return 3;
+    }
+
     if (!sda_ok) {
         log_msg("OUTCOME: NO_SSD_DETECTED");
-        teardown_usb(otg_fd, bp_fd);
+        teardown_usb(&hs);
         close(fd_mem);
         tally_blink(3, 120);
         return 3;
@@ -827,12 +1248,15 @@ int main(void) {
 
     log_msg("[4] discovering live target slot & patching im.elf RAM");
     char target_path[24];
+    struct scsi_patch_backup patch_bk;
+    memset(&patch_bk, 0, sizeof(patch_bk));
     int drc = discover_target_slot_path(fd_mem, mcfg_base, target_path, sizeof(target_path));
-    int pr = (drc == 0) ? patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path) : drc;
+    int pr = (drc == 0) ? patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path, &patch_bk) : drc;
     close(fd_mem);
     if (pr != 0) {
+        if (patch_bk.active) (void)restore_slot_from_scsi_in_ram(im_pid, &patch_bk);
         log_msg("OUTCOME: FAIL_PATCH_%d", pr);
-        teardown_usb(otg_fd, bp_fd);
+        teardown_usb(&hs);
         tally_blink(5, 80);
         return 4;
     }
@@ -840,18 +1264,30 @@ int main(void) {
     log_msg("OUTCOME: USB_SSD_RAM_ARMED (%s %s -> /dev/sda)", TARGET_SLOT_DESC, target_path);
     tally_blink(3, 100);
 
-    /* Hold otg_fd / bp_fd open until SIGTERM or power-off (battery pull reverts 100% to stock).
-     * Read-only edge-triggered /sys/block/sda/size poll logs disconnect/reappear without mutating im.elf. */
-    int was_present = 1;
+    /* Hold loop: monitor /dev/sda disappearance and /dev/sd* re-enumeration.
+     * On disconnect or SIGTERM/SIGINT, restore TARGET_SLOT_DESC -> mcmn_drv_rm_open + 5 original words
+     * and tear down USB host mode cleanly. */
+    char last_renum[32];
+    last_renum[0] = '\0';
     while (!g_stop) {
         sleep(2);
-        int cur_present = sda_present_ro();
-        if (cur_present != was_present) {
-            log_msg(cur_present ? "INFO: /dev/sda reappeared" : "WARN: /dev/sda disconnected");
-            if (cur_present) log_ssd_usb_diagnostics();
-            was_present = cur_present;
+        char other_sd[32];
+        if (scan_other_sd_disk(other_sd, sizeof(other_sd)) &&
+            strcmp(other_sd, last_renum) != 0) {
+            log_msg("WARN: SSD_RENUMBERED (/dev/%s appeared while %s targets /dev/sda)",
+                    other_sd, TARGET_SLOT_DESC);
+            snprintf(last_renum, sizeof(last_renum), "%s", other_sd);
+        }
+        if (!sda_present_ro()) {
+            log_msg("WARN: SSD_DISCONNECTED (/dev/sda disappeared — restoring %s and tearing down)",
+                    TARGET_SLOT_DESC);
+            if (scan_other_sd_disk(other_sd, sizeof(other_sd))) {
+                log_msg("WARN: SSD_RENUMBERED (/dev/%s detected after disconnect)", other_sd);
+            }
+            break;
         }
     }
-    teardown_usb(otg_fd, bp_fd);
+    (void)restore_slot_from_scsi_in_ram(im_pid, &patch_bk);
+    teardown_usb(&hs);
     return 0;
 }

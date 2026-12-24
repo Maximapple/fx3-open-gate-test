@@ -5,9 +5,14 @@ OFFLINE-EMULATED ONLY — not yet tested on physical hardware.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
+import shutil
 import struct
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -211,7 +216,12 @@ def _emulate_loader(so_bytes: bytes, euid: int = 0, prev_log: bytes | None = Non
 
 
 def _strip_c_comments(src: str) -> str:
-    return re.sub(r"/\*.*?\*/|//[^\n]*", "", src, flags=re.S)
+    return re.sub(
+        r'"(?:\\.|[^"\\])*"|/\*.*?\*/|//[^\n]*',
+        lambda m: m.group(0) if m.group(0).startswith('"') else "",
+        src,
+        flags=re.S,
+    )
 
 
 def test_source_safety_invariants() -> None:
@@ -243,10 +253,11 @@ def test_loader_unicorn_arm_and_prev_log_fetch() -> None:
     assert str(defs["TARGET_BIN_PATH"]) not in r_nr["fs"]
     assert ("fork",) not in r_nr["events"]
 
-    # 2. Root stages daemon into /tmp_wbshd/ only and forks once
+    # 2. Root stages daemon into /tmp_wbshd/ only, forks once, emits DAEMON_STARTED (not ARMED)
     r_ok = _emulate_loader(sb, euid=0)
     res_ok = r_ok["fs"]["/tmp_wbshd/readcheck_result.txt"].decode()
-    assert "OUTCOME: USB_SSD_RAM_ARMED" in res_ok
+    assert "OUTCOME: USB_SSD_DAEMON_STARTED" in res_ok
+    assert "OUTCOME: USB_SSD_RAM_ARMED" not in res_ok
     assert r_ok["events"].count(("fork",)) == 1
     assert set(r_ok["fs"].keys()) == {"/tmp_wbshd/readcheck_result.txt", str(defs["TARGET_BIN_PATH"])}
 
@@ -256,6 +267,171 @@ def test_loader_unicorn_arm_and_prev_log_fetch() -> None:
     assert "OUTCOME: USB_SSD_LOG_FETCHED" in res_lg
     assert str(defs["TARGET_LOG_PATH"]) not in r_lg["fs"]
     assert ("fork",) not in r_lg["events"]
+
+
+def _extract_c_exfat_helper() -> str:
+    src = DAEMON_C.read_text(encoding="utf8")
+    m = re.search(
+        r"/\* ======================== Strict exFAT Disk Validation ======================== \*/(.*?)"
+        r"/\* ======================== UDC Cable Check & Disk Monitors ======================== \*/",
+        src,
+        flags=re.S,
+    )
+    assert m is not None, "could not extract validate_exfat_disk block"
+    return m.group(1)
+
+
+def test_exfat_validation_real_c_helper() -> None:
+    """Compile the actual validate_exfat_disk() C code on host and test all disk layouts."""
+    helper = _extract_c_exfat_helper()
+    harness = f"""
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+{helper}
+int main(int argc, char **argv) {{
+    if (argc != 2) return 99;
+    int fd = open(argv[1], O_RDONLY);
+    if (fd < 0) return 98;
+    off_t sz = lseek(fd, 0, SEEK_END);
+    char kind[32];
+    int rc = validate_exfat_disk(fd, (uint64_t)(sz > 0 ? sz : 0), kind, sizeof(kind));
+    close(fd);
+    printf("%d:%s\\n", rc, kind);
+    return 0;
+}}
+"""
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        c_path = tdir / "exfat_test.c"
+        bin_path = tdir / "exfat_test"
+        c_path.write_text(harness, encoding="utf8")
+        cc = shutil.which("cc")
+        cmd = [cc] if cc else [sys.executable, "-m", "ziglang", "cc"]
+        subprocess.run(
+            cmd + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", str(c_path), "-o", str(bin_path)],
+            check=True,
+        )
+
+        def run_img(name: str, data: bytes) -> str:
+            p = tdir / name
+            p.write_bytes(data)
+            r = subprocess.run([str(bin_path), str(p)], check=True, capture_output=True, text=True)
+            return r.stdout.strip()
+
+        def exfat_vbr() -> bytes:
+            b = bytearray(512)
+            b[3:11] = b"EXFAT   "
+            b[510:512] = b"\x55\xaa"
+            return bytes(b)
+
+        # (a) Superfloppy exFAT at LBA 0
+        assert run_img("superfloppy.img", exfat_vbr() + b"\x00" * 512) == "1:superfloppy"
+
+        # (b) MBR partition 2 -> exFAT VBR at LBA 4
+        mbr = bytearray(512 * 8)
+        mbr[510:512] = b"\x55\xaa"
+        p2 = 446 + 16
+        mbr[p2 + 4] = 0x07
+        struct.pack_into("<II", mbr, p2 + 8, 4, 4)
+        mbr[4 * 512:5 * 512] = exfat_vbr()
+        assert run_img("mbr_exfat.img", bytes(mbr)) == "1:mbr_p2"
+
+        # (c) Protective MBR (0xEE) -> GPT with empty entry 0 and exFAT entry 1 at LBA 34
+        gpt_img = bytearray(512 * 40)
+        gpt_img[510:512] = b"\x55\xaa"
+        gpt_img[446 + 4] = 0xEE
+        struct.pack_into("<II", gpt_img, 446 + 8, 1, 39)
+        gpt_img[512:520] = b"EFI PART"
+        struct.pack_into("<QII", gpt_img, 512 + 72, 2, 128, 128)
+        ent1 = 2 * 512 + 128
+        gpt_img[ent1:ent1 + 16] = b"\xa2\xa0\xd0\xeb\xe5\xb9\x33\x44\x87\xc0\x68\xb6\xb7\x26\x99\xc7"
+        struct.pack_into("<QQ", gpt_img, ent1 + 32, 34, 39)
+        gpt_img[34 * 512:35 * 512] = exfat_vbr()
+        assert run_img("gpt_exfat.img", bytes(gpt_img)) == "1:gpt_p2"
+
+        # Refusal: protective MBR + GPT with non-exFAT partition
+        gpt_bad = bytearray(gpt_img)
+        gpt_bad[34 * 512 + 3:34 * 512 + 11] = b"MSDOS5.0"
+        assert run_img("gpt_fat.img", bytes(gpt_bad)) == "0:non_exfat"
+
+        # Refusal: MBR with FAT32/NTFS (non-exFAT)
+        mbr_bad = bytearray(mbr)
+        mbr_bad[4 * 512 + 3:4 * 512 + 11] = b"NTFS    "
+        assert run_img("mbr_ntfs.img", bytes(mbr_bad)) == "0:non_exfat"
+
+        # Refusal: no MBR signature
+        assert run_img("zeros.img", b"\x00" * 1024) == "0:no_mbr_sig"
+
+        # Refusal: unreadable/truncated sector 0
+        assert run_img("short.img", b"\x00" * 128) == "-1:unreadable_lba0"
+
+
+def test_daemon_hardening_invariants() -> None:
+    src = _strip_c_comments(DAEMON_C.read_text(encoding="utf8"))
+    # Fix 1: ptrace waitpid status checks & dead-tracee guard
+    for tok in ("WIFEXITED", "WIFSIGNALED", "WIFSTOPPED", "SIGTRAP | 0x80", "tracee_dead", "PTRACE_DETACH"):
+        assert tok in src, f"missing Fix 1 token: {tok}"
+    # Fix 2: strict exFAT refusal outcome
+    assert "validate_exfat_disk" in src
+    assert "OUTCOME: REFUSED_NON_EXFAT_SSD" in src
+    # Fix 3: remote otgcore STOP teardown
+    assert "remote_otgcore_stop" in src
+    assert "hs->remote_started" in src
+    # Fix 4: guarded restore on exit
+    assert "restore_slot_from_scsi_in_ram" in src
+    assert "cur_fn == bk->new_open_fn" in src
+    assert "cur == g_patches[i].repl" in src
+    # Fix 5: hold-loop disconnect & re-enumeration warnings
+    assert "scan_other_sd_disk" in src
+    assert "WARN: SSD_DISCONNECTED" in src
+    assert "WARN: SSD_RENUMBERED" in src
+    # Fix 6: UDC cable-disconnect check
+    assert "/sys/class/udc" in src
+    assert "configured" in src and "attached" in src
+    assert "OUTCOME: REFUSED_USB_HOST_CABLE_ATTACHED" in src
+    # Fix 8: daemon still emits ARMED only after patch
+    assert "OUTCOME: USB_SSD_RAM_ARMED" in src
+    assert src.index("patch_slot_to_scsi_in_ram(fd_mem") < src.index("OUTCOME: USB_SSD_RAM_ARMED")
+
+
+def test_runner_outcomes_and_clear_result() -> None:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("run_usb_ssd_ram", RUNNER_PATH)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # Fix 8: separate outcomes recognized properly
+    r_start = mod.check_result(b"readcheck 1 level 95\neuid 0\nOUTCOME: USB_SSD_DAEMON_STARTED\n== done\n")
+    assert r_start["done"] and r_start["daemon_started"] and not r_start["armed"]
+    r_arm = mod.check_result(b"readcheck 1 level 95\neuid 0\nOUTCOME: USB_SSD_RAM_ARMED\n== done\n")
+    assert r_arm["done"] and r_arm["armed"] and not r_arm["daemon_started"]
+    r_log = mod.check_result(b"readcheck 1 level 95\neuid 0\nOUTCOME: USB_SSD_LOG_FETCHED\n== done\n")
+    assert r_log["done"] and r_log["log_fetched"]
+    assert mod.canned_helper(b"")[0].decode().find("OUTCOME: USB_SSD_DAEMON_STARTED") >= 0
+
+    # Fix 7: --clear-result SHA resolution (auto from manifest.json, explicit valid, invalid rejected)
+    sha_a = "a" * 64
+    sha_b = "B" * 64
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        assert mod.latest_saved_result_sha(root) is None
+        with pytest.raises(SystemExit):
+            mod.resolve_clear_sha("auto", root)
+        d1 = root / "CT6_20261201_000001"
+        d1.mkdir()
+        (d1 / "manifest.json").write_text(
+            json.dumps({"results": {"ct6": {"result": {"sha256": sha_a}}}}),
+            encoding="utf8",
+        )
+        assert mod.resolve_clear_sha("auto", root) == sha_a
+        assert mod.resolve_clear_sha(sha_b, root) == sha_b.lower()
+        with pytest.raises(SystemExit):
+            mod.resolve_clear_sha("not-a-sha", root)
 
 
 def test_patched_scsi_open_in_unicorn() -> None:

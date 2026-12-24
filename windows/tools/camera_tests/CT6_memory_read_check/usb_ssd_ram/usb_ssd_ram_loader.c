@@ -153,7 +153,7 @@ static void run_loader(void) {
     out_s("spawn rc="); out_dec(rc); out_s("\n");
     if (rc != 0) { out_s("!! ABORT: fork failed\n"); goto done; }
 
-    out_s("OUTCOME: USB_SSD_RAM_ARMED\n");
+    out_s("OUTCOME: USB_SSD_DAEMON_STARTED\n");
 
 done:
     out_s("== done, bytes written before this line: "); out_dec((int64_t)g_tot); out_s("\n");

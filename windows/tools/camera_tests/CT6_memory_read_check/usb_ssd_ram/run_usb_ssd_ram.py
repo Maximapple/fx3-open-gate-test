@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import platform
+import re
 import sys
 import time
 from pathlib import Path
@@ -30,7 +32,7 @@ SUPPORTED_FIRMWARES = {
     "2.02": "ILME-FX3A",
 }
 LIB_PATH = HERE / "libJit_fx3_usb_ssd_ram.so"
-LIB_SHA256 = "6b3cd6fa4f1b91d6b28dcc59d85293aca2e20b4231bafb4602b4d782c57cb75d"
+LIB_SHA256 = "6c6dee2f3302a5dc7f3152e19db1bfc390e2e4137623c90bc6d6cafaf5c9b0d8"
 DEVINFO = CT6 / "helper_fx3" / "DeviceInfo.xml"
 OUT_ROOT = HERE / "out"
 
@@ -41,6 +43,9 @@ def check_result(data: bytes):
     text = data.decode("utf8", "replace")
     lines = text.split("\n")
     problems = [ln for ln in lines if ln.startswith("!!")]
+    daemon_started = "OUTCOME: USB_SSD_DAEMON_STARTED" in text
+    armed = "OUTCOME: USB_SSD_RAM_ARMED" in text
+    log_fetched = "OUTCOME: USB_SSD_LOG_FETCHED" in text
     return {
         "bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
@@ -49,7 +54,10 @@ def check_result(data: bytes):
         "sections": [ln for ln in lines if ln.startswith("== ")],
         "problems": len(problems),
         "complete": any(ln.startswith("== done") for ln in lines[-3:]),
-        "done": ("OUTCOME: USB_SSD_RAM_ARMED" in text) or ("OUTCOME: USB_SSD_LOG_FETCHED" in text),
+        "daemon_started": daemon_started,
+        "armed": armed,
+        "log_fetched": log_fetched,
+        "done": daemon_started or armed or log_fetched,
     }
 
 
@@ -58,10 +66,42 @@ def canned_helper(_data: bytes):
         "readcheck 1 level 95\n"
         "euid 0\n"
         "== FX3 7.02 / FX3A 2.02: RAM-Only USB-C 3.0 SSD (0 flash writes) ==\n"
-        "OUTCOME: USB_SSD_RAM_ARMED\n"
+        "OUTCOME: USB_SSD_DAEMON_STARTED\n"
         "== done, bytes written before this line: 100\n"
     )
     return text.encode(), "canned"
+
+
+def latest_saved_result_sha(out_root: Path = OUT_ROOT) -> str | None:
+    if not out_root.is_dir():
+        return None
+    manifests = sorted(
+        out_root.glob("CT6_*/manifest.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for mp in manifests:
+        try:
+            data = json.loads(mp.read_text(encoding="utf8"))
+            sha = data.get("results", {}).get("ct6", {}).get("result", {}).get("sha256")
+            if isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+                return sha.lower()
+        except Exception:
+            continue
+    return None
+
+
+def resolve_clear_sha(arg: str | None, out_root: Path = OUT_ROOT) -> str | None:
+    if arg is None:
+        return None
+    if arg == "auto":
+        sha = latest_saved_result_sha(out_root)
+        if not sha:
+            raise SystemExit(f"No saved CT6_*/manifest.json with result sha256 found under {out_root}")
+        return sha
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", arg):
+        raise SystemExit("--clear-result expects a 64-hex SHA-256 or omit the value for auto-discovery")
+    return arg.lower()
 
 
 def make_sim(lib, files=None, fault=None):
@@ -116,7 +156,22 @@ def selftest(lib: bytes, firmware: str) -> None:
     refusals = R.refusals(lib)
     assert len(refusals) == 15, f"expected 15 CT6 refusals, got {len(refusals)}"
     model = SUPPORTED_FIRMWARES[firmware]
-    print(f"PASS  {model} {firmware} RAM-only USB-C SSD launch + 15/15 CT6 safety refusals")
+    # Verify --clear-result clears matching result and refuses mismatched content.
+    prev_clear = R.CLEAR_SHA
+    try:
+        res_path = "/tmp_wbshd/readcheck_result.txt"
+        old = b"earlier result"
+        R.CLEAR_SHA = c.sha256(old)
+        s_c, sim_c, stop_c = R.simulate(lib, R.body_clear_result, {res_path: old})
+        assert not stop_c and res_path not in sim_c.fs and R.sent(s_c).count(d_cmd) == 1
+        assert R.sent(s_c).count(w_cmd) == 0
+        s_m, sim_m, stop_m = R.simulate(lib, R.body_clear_result, {res_path: b"different"})
+        assert stop_m and sim_m.fs.get(res_path) == b"different" and R.sent(s_m).count(d_cmd) == 0
+        s_r, sim_r, stop_r = R.simulate(lib, R.body_run, {res_path: old})
+        assert not stop_r and R.sent(s_r).count(d_cmd) == 2 and R.sent(s_r).count(w_cmd) == 1
+    finally:
+        R.CLEAR_SHA = prev_clear
+    print(f"PASS  {model} {firmware} RAM-only USB-C SSD launch + 15/15 CT6 safety refusals + clear-result")
 
 
 def main() -> None:
@@ -124,14 +179,32 @@ def main() -> None:
     ap.add_argument("--firmware-shown", default="7.02", choices=sorted(SUPPORTED_FIRMWARES))
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--go", action="store_true")
+    ap.add_argument(
+        "--clear-result",
+        nargs="?",
+        const="auto",
+        default=None,
+        metavar="SHA",
+        help="Delete saved readcheck_result.txt matching SHA-256 (omit SHA to use latest out/CT6_*/manifest.json)",
+    )
+    ap.add_argument(
+        "--clear-only",
+        action="store_true",
+        help="Only clear readcheck_result.txt (requires --clear-result) without sending the library",
+    )
     a = ap.parse_args()
     lib = configure(a.firmware_shown)
     selftest(lib, a.firmware_shown)
     if a.selftest or not a.go:
         return
+    clear_sha = resolve_clear_sha(a.clear_result)
+    if a.clear_only and not clear_sha:
+        raise SystemExit("--clear-only requires --clear-result [SHA]")
     import ct1_stage2_service as service
     model = SUPPORTED_FIRMWARES[a.firmware_shown]
-    tag = f"{model.lower()}_usb_ssd_ram"
+    R.CLEAR_SHA = clear_sha
+    body = R.body_clear_result if (clear_sha and a.clear_only) else R.body_run
+    tag = "clear_result" if (clear_sha and a.clear_only) else f"{model.lower()}_usb_ssd_ram"
     with c.Session(tag, test="CT6") as session:
         session.results.update(
             firmware_shown_on_camera=a.firmware_shown,
@@ -143,7 +216,7 @@ def main() -> None:
         )
         inner = SlowReadInner(service.connect(session), timeout_ms=20000)
         try:
-            R.service_session(session, inner, lambda cam: R.body_run(session, cam, lib), lib)
+            R.service_session(session, inner, lambda cam: body(session, cam, lib), lib)
         finally:
             time.sleep(2)
             out = session.results.get("ct6", {})
