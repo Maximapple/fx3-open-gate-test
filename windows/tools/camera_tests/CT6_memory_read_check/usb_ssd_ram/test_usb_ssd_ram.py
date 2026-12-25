@@ -727,11 +727,513 @@ def test_patched_scsi_open_in_unicorn() -> None:
     assert uc.reg_read(UC_ARM64_REG_X0) == 0x100000
 
 
+def _extract_c_patch_types_and_table() -> str:
+    src = DAEMON_C.read_text(encoding="utf8")
+    m = re.search(
+        r"(struct scsi_patch_entry \{.*?static const struct scsi_patch_entry g_patches\[5\] = \{.*?\};)",
+        src,
+        flags=re.S,
+    )
+    assert m is not None, "could not extract scsi_patch_entry / scsi_patch_backup / g_patches"
+    # Drop struct usb_host_state since the mock-mem harness only tests RAM patch/restore.
+    return re.sub(r"struct usb_host_state \{.*?\};\s*", "", m.group(1), flags=re.S)
+
+
+def _extract_c_mem_helpers() -> str:
+    src = DAEMON_C.read_text(encoding="utf8")
+    m = re.search(
+        r"(static int mem_rd\(int fd, uint64_t addr, void \*buf, size_t n\).*?)"
+        r"static int find_im_pid\(void\)",
+        src,
+        flags=re.S,
+    )
+    assert m is not None, "could not extract mem_rd/mem_wr helpers"
+    return m.group(1)
+
+
+def _extract_c_patch_and_restore() -> str:
+    src = DAEMON_C.read_text(encoding="utf8")
+    m = re.search(
+        r"(static int restore_slot_from_scsi_in_ram\(int im_pid, struct scsi_patch_backup \*bk\).*?)"
+        r"/\* ======================== Read-Only Sysfs USB/SSD Diagnostics ======================== \*/",
+        src,
+        flags=re.S,
+    )
+    assert m is not None, "could not extract restore_slot_from_scsi_in_ram / patch_slot_to_scsi_in_ram"
+    return m.group(1)
+
+
+def test_recovery_scenarios_real_c_mock_mem() -> None:
+    """Host-compiled C unit test running real patch/restore functions against mock /proc/<pid>/mem.
+
+    OFFLINE-EMULATED ONLY — not yet tested on physical hardware.
+    """
+    types_and_tbl = _extract_c_patch_types_and_table()
+    stage45_block = _extract_c_stage45_block()
+    mem_helpers = _extract_c_mem_helpers()
+    patch_restore = _extract_c_patch_and_restore()
+
+    harness = f"""
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "usb_ssd_target.h"
+
+#ifdef TARGET_SLOT_FALLBACK
+#define MOCK_TARGET_PATH TARGET_SLOT_FALLBACK
+#else
+#define MOCK_TARGET_PATH "/dev/mmcblk0"
+#endif
+
+static ssize_t raw_pread(int fd, void *buf, size_t n, off_t off) {{ return pread(fd, buf, n, off); }}
+static ssize_t raw_pwrite(int fd, const void *buf, size_t n, off_t off) {{ return pwrite(fd, buf, n, off); }}
+static int raw_close(int fd) {{ return close(fd); }}
+
+static void log_msg(const char *fmt, ...) {{
+    (void)fmt;
+}}
+
+{types_and_tbl}
+{stage45_block}
+
+static const int MOCK_PID = 4242;
+static const uint64_t MOCK_BASE = 0x10000ULL;
+static int g_mock_fd = -1;
+static uint64_t g_mock_size = 0;
+static int g_fail_open_errno = 0;
+static int g_fail_pwrite_on_call = 0;
+static int g_fail_pwrite_errno = EIO;
+static int g_pwrite_calls = 0;
+static uint64_t g_write_events = 0;
+
+static void mock_reset_faults(void) {{
+    g_fail_open_errno = 0;
+    g_fail_pwrite_on_call = 0;
+    g_fail_pwrite_errno = EIO;
+    g_pwrite_calls = 0;
+    g_write_events = 0;
+}}
+
+static int mock_open(const char *path, int flags) {{
+    (void)flags;
+    if (!path || strstr(path, "/proc/4242/mem") == NULL) {{
+        errno = ENOENT;
+        return -1;
+    }}
+    if (g_fail_open_errno != 0) {{
+        errno = g_fail_open_errno;
+        return -1;
+    }}
+    return g_mock_fd;
+}}
+
+static int mock_close(int fd) {{
+    if (fd == g_mock_fd) return 0;
+    return raw_close(fd);
+}}
+
+static ssize_t mock_pread(int fd, void *buf, size_t n, off_t off) {{
+    if (fd != g_mock_fd) return raw_pread(fd, buf, n, off);
+    if ((uint64_t)off < MOCK_BASE) {{ errno = EIO; return -1; }}
+    uint64_t rel = (uint64_t)off - MOCK_BASE;
+    if (rel > g_mock_size || n > g_mock_size - rel) {{ errno = EIO; return -1; }}
+    return raw_pread(fd, buf, n, (off_t)rel);
+}}
+
+static ssize_t mock_pwrite(int fd, const void *buf, size_t n, off_t off) {{
+    if (fd != g_mock_fd) return raw_pwrite(fd, buf, n, off);
+    g_pwrite_calls++;
+    if (g_fail_pwrite_on_call > 0 && g_pwrite_calls == g_fail_pwrite_on_call) {{
+        errno = g_fail_pwrite_errno;
+        return -1;
+    }}
+    if ((uint64_t)off < MOCK_BASE) {{ errno = EIO; return -1; }}
+    uint64_t rel = (uint64_t)off - MOCK_BASE;
+    if (rel > g_mock_size || n > g_mock_size - rel) {{ errno = EIO; return -1; }}
+    g_write_events++;
+    return raw_pwrite(fd, buf, n, (off_t)rel);
+}}
+
+#define open mock_open
+#define close mock_close
+#define pread mock_pread
+#define pwrite mock_pwrite
+
+{mem_helpers}
+{patch_restore}
+
+#undef open
+#undef close
+#undef pread
+#undef pwrite
+
+struct mock_layout {{
+    uint64_t mcmn_base;
+    uint64_t devinfo_arr_va;
+    uint64_t devinfo_open_va;
+    uint64_t target_str_va;
+    uint64_t fn_rm_open_va;
+    uint64_t fn_scsi_open_va;
+    uint64_t total_size;
+}};
+
+static uint64_t compute_mcmn_span(void) {{
+    uint64_t m = 0;
+    uint64_t cands[] = {{
+        MCMN_DEVINFO_PTR_OFF + 8ULL,
+        MCMN_DEVINFO_CNT_OFF + 4ULL,
+        MCMN_FN_SCSI_OPEN_OFF + 4ULL,
+        MCMN_FN_RM_OPEN_OFF + 4ULL,
+        MCMN_PATCH_ADRP_OFF + 4ULL,
+        MCMN_PATCH_ADD_OFF + 4ULL,
+        MCMN_PATCH_XFER_OFF + 4ULL,
+        MCMN_PATCH_SPD_OFF + 4ULL,
+        MCMN_PATCH_TYPE_OFF + 4ULL,
+    }};
+    for (size_t i = 0; i < sizeof(cands) / sizeof(cands[0]); i++) {{
+        if (cands[i] > m) m = cands[i];
+    }}
+    return (m + 0x10000ULL) & ~0xFFFULL;
+}}
+
+static void ind_write(uint64_t va, const void *buf, size_t n) {{
+    uint64_t rel = va - MOCK_BASE;
+    if (raw_pwrite(g_mock_fd, buf, n, (off_t)rel) != (ssize_t)n) {{
+        fprintf(stderr, "ind_write failed at 0x%llx\\n", (unsigned long long)va);
+        exit(2);
+    }}
+}}
+
+static void ind_read(uint64_t va, void *buf, size_t n) {{
+    uint64_t rel = va - MOCK_BASE;
+    if (raw_pread(g_mock_fd, buf, n, (off_t)rel) != (ssize_t)n) {{
+        fprintf(stderr, "ind_read failed at 0x%llx\\n", (unsigned long long)va);
+        exit(2);
+    }}
+}}
+
+static uint32_t ind_rd32(uint64_t va) {{
+    uint32_t v = 0;
+    ind_read(va, &v, 4);
+    return v;
+}}
+
+static uint64_t ind_rd64(uint64_t va) {{
+    uint64_t v = 0;
+    ind_read(va, &v, 8);
+    return v;
+}}
+
+static void ind_wr32(uint64_t va, uint32_t v) {{ ind_write(va, &v, 4); }}
+static void ind_wr64(uint64_t va, uint64_t v) {{ ind_write(va, &v, 8); }}
+
+static void reset_stock_image(const struct mock_layout *lay) {{
+    uint8_t zero[4096];
+    memset(zero, 0, sizeof(zero));
+    for (uint64_t off = 0; off < lay->total_size; off += sizeof(zero)) {{
+        size_t chunk = (lay->total_size - off < sizeof(zero)) ? (size_t)(lay->total_size - off) : sizeof(zero);
+        (void)raw_pwrite(g_mock_fd, zero, chunk, (off_t)off);
+    }}
+    uint32_t cnt = 1u;
+    ind_wr64(lay->mcmn_base + MCMN_DEVINFO_PTR_OFF, lay->devinfo_arr_va);
+    ind_wr32(lay->mcmn_base + MCMN_DEVINFO_CNT_OFF, cnt);
+    ind_wr64(lay->devinfo_arr_va + 0x00ULL, lay->target_str_va);
+    ind_wr64(lay->devinfo_open_va, lay->fn_rm_open_va);
+    ind_write(lay->target_str_va, MOCK_TARGET_PATH, strlen(MOCK_TARGET_PATH) + 1u);
+    for (int i = 0; i < 5; i++) {{
+        ind_wr32(lay->mcmn_base + g_patches[i].off, g_patches[i].orig);
+    }}
+    mock_reset_faults();
+}}
+
+static int count_sites_matching(const struct mock_layout *lay, int want_repl) {{
+    int n = 0;
+    if (ind_rd64(lay->devinfo_open_va) == (want_repl ? lay->fn_scsi_open_va : lay->fn_rm_open_va)) n++;
+    for (int i = 0; i < 5; i++) {{
+        uint32_t exp = want_repl ? g_patches[i].repl : g_patches[i].orig;
+        if (ind_rd32(lay->mcmn_base + g_patches[i].off) == exp) n++;
+    }}
+    return n;
+}}
+
+static int g_fail = 0;
+static void report_row(const char *scen, const char *exp, const char *obs, int ok, const char *chk) {{
+    printf("| %s | %s | %s | %s (%s) |\\n", scen, exp, obs, ok ? "PASS" : "FAIL", chk);
+    if (!ok) g_fail++;
+}}
+
+static int ram_touched_of(const struct scsi_patch_backup *bk) {{
+    if (bk->active || bk->devinfo_flipped) return 1;
+    for (int i = 0; i < 5; i++) {{
+        if (bk->word_patched[i]) return 1;
+    }}
+    return 0;
+}}
+
+int main(void) {{
+    char tmpl[] = "/tmp/usb_ssd_mock_mem_XXXXXX";
+    g_mock_fd = mkstemp(tmpl);
+    if (g_mock_fd < 0) {{ perror("mkstemp"); return 2; }}
+    (void)unlink(tmpl);
+
+    uint64_t span = compute_mcmn_span();
+    struct mock_layout lay;
+    lay.mcmn_base = MOCK_BASE;
+    lay.devinfo_arr_va = MOCK_BASE + span + 0x1000ULL;
+    lay.devinfo_open_va = lay.devinfo_arr_va + 0x18ULL;
+    lay.target_str_va = MOCK_BASE + span + 0x2000ULL;
+    lay.fn_rm_open_va = MOCK_BASE + MCMN_FN_RM_OPEN_OFF;
+    lay.fn_scsi_open_va = MOCK_BASE + MCMN_FN_SCSI_OPEN_OFF;
+    lay.total_size = span + 0x3000ULL;
+    g_mock_size = lay.total_size;
+    if (ftruncate(g_mock_fd, (off_t)g_mock_size) != 0) {{ perror("ftruncate"); return 2; }}
+
+    printf("RECOV_TABLE_START\\n");
+    printf("| Scenario | Expected | Observed | Independent Check |\\n");
+    printf("|---|---|---|---|\\n");
+
+    /* Sanity exercise unused extracted helpers so strict -Wall -Wextra -Werror stays clean. */
+    reset_stock_image(&lay);
+    uint16_t dummy16 = 0;
+    if (mem_rd16(g_mock_fd, lay.mcmn_base + MCMN_DEVINFO_CNT_OFF, &dummy16) != 0 || dummy16 != 1u) {{
+        fprintf(stderr, "mem_rd16 sanity failed\\n");
+        return 2;
+    }}
+    if (ssd_identity_matches(NULL, NULL, NULL, 0) != 0) {{
+        fprintf(stderr, "ssd_identity_matches sanity failed\\n");
+        return 2;
+    }}
+
+    /* 1. stock_full_patch_verified_restore */
+    {{
+        reset_stock_image(&lay);
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        int mod_sites = count_sites_matching(&lay, 1);
+        int rrc = restore_slot_from_scsi_in_ram(MOCK_PID, &bk);
+        int stock_sites = count_sites_matching(&lay, 0);
+        const char *rst = combine_recovery_status(classify_ram_recovery(1, rrc), classify_usb_recovery(0, 0));
+        int ex = compute_final_exit_code(0, rst);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "state=%s pr=%d mod=%d/6 rrc=%d rst=\\"%s\\" exit=%d",
+                 start_state_name(st), pr, mod_sites, rrc, rst, ex);
+        int ok = (st == START_VERIFIED_STOCK && pr == 0 && mod_sites == 6 &&
+                  rrc == RESTORE_VERIFIED && stock_sites == 6 &&
+                  strcmp(rst, "Verified") == 0 && ex == 0);
+        report_row("stock_full_patch_verified_restore",
+                   "VERIFIED_STOCK pr=0 mod=6/6 rrc=1 Verified exit=0",
+                   obs, ok, stock_sites == 6 ? "6/6 sites match stock" : "stock mismatch");
+    }}
+
+    /* 2. pre_modified_full_refused */
+    {{
+        reset_stock_image(&lay);
+        ind_wr64(lay.devinfo_open_va, lay.fn_scsi_open_va);
+        for (int i = 0; i < 5; i++) ind_wr32(lay.mcmn_base + g_patches[i].off, g_patches[i].repl);
+        mock_reset_faults();
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        int touched = ram_touched_of(&bk);
+        int rrc = touched ? restore_slot_from_scsi_in_ram(MOCK_PID, &bk) : RESTORE_NOTHING_TO_RESTORE;
+        const char *rst = classify_ram_recovery(touched, rrc);
+        int ex = compute_final_exit_code(4, rst);
+        int still_repl = count_sites_matching(&lay, 1);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "state=%s pr=%d writes=%llu rst=\\"%s\\" exit=%d",
+                 start_state_name(st), pr, (unsigned long long)g_write_events, rst, ex);
+        int ok = (st == START_PRE_MODIFIED_FULL && pr == -14 && g_write_events == 0 &&
+                  still_repl == 6 && strcmp(rst, "Nothing to restore") == 0 && ex == 4);
+        report_row("pre_modified_full_refused",
+                   "PRE_MODIFIED_FULL pr=-14 writes=0 Nothing_to_restore exit=4",
+                   obs, ok, g_write_events == 0 ? "0 bytes changed" : "unexpected write");
+    }}
+
+    /* 3. pre_modified_partial_refused */
+    {{
+        reset_stock_image(&lay);
+        ind_wr32(lay.mcmn_base + g_patches[0].off, g_patches[0].repl);
+        ind_wr32(lay.mcmn_base + g_patches[3].off, g_patches[3].repl);
+        mock_reset_faults();
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        int touched = ram_touched_of(&bk);
+        int rrc = touched ? restore_slot_from_scsi_in_ram(MOCK_PID, &bk) : RESTORE_NOTHING_TO_RESTORE;
+        const char *rst = classify_ram_recovery(touched, rrc);
+        int ex = compute_final_exit_code(4, rst);
+        int untouched = (ind_rd32(lay.mcmn_base + g_patches[0].off) == g_patches[0].repl &&
+                         ind_rd32(lay.mcmn_base + g_patches[3].off) == g_patches[3].repl &&
+                         ind_rd32(lay.mcmn_base + g_patches[1].off) == g_patches[1].orig &&
+                         ind_rd32(lay.mcmn_base + g_patches[2].off) == g_patches[2].orig &&
+                         ind_rd32(lay.mcmn_base + g_patches[4].off) == g_patches[4].orig &&
+                         ind_rd64(lay.devinfo_open_va) == lay.fn_rm_open_va);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "state=%s pr=%d writes=%llu rst=\\"%s\\" exit=%d",
+                 start_state_name(st), pr, (unsigned long long)g_write_events, rst, ex);
+        int ok = (st == START_PRE_MODIFIED_PARTIAL && pr == -13 && g_write_events == 0 &&
+                  untouched && strcmp(rst, "Nothing to restore") == 0 && ex == 4);
+        report_row("pre_modified_partial_refused",
+                   "PRE_MODIFIED_PARTIAL pr=-13 writes=0 Nothing_to_restore exit=4",
+                   obs, ok, (g_write_events == 0 && untouched) ? "0 bytes changed" : "state altered");
+    }}
+
+    /* 4. mid_patch_write_fail_rollback */
+    {{
+        reset_stock_image(&lay);
+        g_fail_pwrite_on_call = 3; /* fail on 3rd word (index 2) */
+        g_fail_pwrite_errno = EIO;
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        int active_after_fail = bk.active;
+        g_fail_pwrite_on_call = 0;
+        int rrc = restore_slot_from_scsi_in_ram(MOCK_PID, &bk);
+        const char *rst = classify_ram_recovery(1, rrc);
+        int ex = compute_final_exit_code(4, rst);
+        int all_stock = (count_sites_matching(&lay, 0) == 6);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "pr=%d active=%d rrc=%d rst=\\"%s\\" exit=%d",
+                 pr, active_after_fail, rrc, rst, ex);
+        int ok = (pr == -9 && active_after_fail == 1 && bk.devinfo_flipped == 0 &&
+                  rrc == RESTORE_VERIFIED && all_stock && strcmp(rst, "Verified") == 0 && ex == 4);
+        report_row("mid_patch_write_fail_rollback",
+                   "pr=-9 active=1 rrc=1 Verified exit=4",
+                   obs, ok, all_stock ? "words 0..1 restored, devinfo untouched" : "rollback mismatch");
+    }}
+
+    /* 5. restore_open_fail_reports_failed */
+    {{
+        reset_stock_image(&lay);
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        g_fail_open_errno = EACCES;
+        int rrc = restore_slot_from_scsi_in_ram(MOCK_PID, &bk);
+        g_fail_open_errno = 0;
+        const char *rst = classify_ram_recovery(1, rrc);
+        int ex = compute_final_exit_code(0, rst);
+        int still_mod = count_sites_matching(&lay, 1);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "rrc=%d rst=\\"%s\\" exit=%d mod_left=%d/6",
+                 rrc, rst, ex, still_mod);
+        int ok = (pr == 0 && rrc == -1 && strcmp(rst, "Failed") == 0 && ex == 5 && still_mod == 6);
+        report_row("restore_open_fail_reports_failed",
+                   "rrc=-1 Failed exit=5 mod_left=6/6",
+                   obs, ok, still_mod == 6 ? "target bytes still remain" : "unexpected change");
+    }}
+
+    /* 6. external_overwrite_reports_unknown */
+    {{
+        reset_stock_image(&lay);
+        struct scsi_patch_backup bk;
+        enum start_state_kind st = START_UNEXPECTED;
+        int pr = patch_slot_to_scsi_in_ram(g_mock_fd, lay.mcmn_base, MOCK_TARGET_PATH, &bk, &st);
+        ind_wr32(lay.mcmn_base + g_patches[2].off, 0xDEADBEEFu);
+        int rrc = restore_slot_from_scsi_in_ram(MOCK_PID, &bk);
+        const char *rst = classify_ram_recovery(1, rrc);
+        int ex = compute_final_exit_code(0, rst);
+        uint32_t ext_word = ind_rd32(lay.mcmn_base + g_patches[2].off);
+        int other_stock = (ind_rd64(lay.devinfo_open_va) == lay.fn_rm_open_va &&
+                           ind_rd32(lay.mcmn_base + g_patches[0].off) == g_patches[0].orig &&
+                           ind_rd32(lay.mcmn_base + g_patches[1].off) == g_patches[1].orig &&
+                           ind_rd32(lay.mcmn_base + g_patches[3].off) == g_patches[3].orig &&
+                           ind_rd32(lay.mcmn_base + g_patches[4].off) == g_patches[4].orig);
+        char obs[160];
+        snprintf(obs, sizeof(obs), "rrc=%d rst=\\"%s\\" exit=%d word2=0x%08x",
+                 rrc, rst, ex, ext_word);
+        int ok = (pr == 0 && rrc == RESTORE_UNKNOWN_EXTERNAL && strcmp(rst, "Unknown") == 0 &&
+                  ex == 6 && ext_word == 0xDEADBEEFu && other_stock);
+        report_row("external_overwrite_reports_unknown",
+                   "rrc=-8 Unknown exit=6 word2=0xdeadbeef",
+                   obs, ok, (ext_word == 0xDEADBEEFu && other_stock) ? "external value preserved" : "clobbered");
+    }}
+
+    /* 7. truncated_or_missing_operator_log */
+    {{
+        const char *r_null = assess_operator_log_report(NULL);
+        const char *r_empty = assess_operator_log_report("");
+        const char *r_t_usb = assess_operator_log_report("CHECKPOINT: PRE_USB_HOST (switching)\\n");
+        const char *r_t_ram = assess_operator_log_report(
+            "CHECKPOINT: PRE_USB_HOST (switching)\\nCHECKPOINT: PRE_RAM_PATCH (slot)\\n");
+        const char *r_t_post = assess_operator_log_report(
+            "CHECKPOINT: PRE_USB_HOST (switching)\\nCHECKPOINT: PRE_RAM_PATCH (slot)\\n"
+            "CHECKPOINT: POST_RAM_PATCH (pr=0 state=VERIFIED_STOCK)\\n");
+        const char *r_no_ex = assess_operator_log_report(
+            "CHECKPOINT: PRE_USB_HOST (switching)\\nCHECKPOINT: PRE_RAM_PATCH (slot)\\n"
+            "CHECKPOINT: PRE_RECOVERY (SIGNAL_STOP)\\nRECOVERY_STATUS: Verified\\n"
+            "CHECKPOINT: POST_RECOVERY (Verified)\\n");
+        const char *r_ok = assess_operator_log_report(
+            "CHECKPOINT: PRE_USB_HOST (switching)\\nCHECKPOINT: PRE_RAM_PATCH (slot)\\n"
+            "CHECKPOINT: POST_RAM_PATCH (pr=0 state=VERIFIED_STOCK)\\n"
+            "CHECKPOINT: PRE_RECOVERY (SIGNAL_STOP)\\nRECOVERY_STATUS: Verified\\n"
+            "EXIT_CODE: 0\\nCHECKPOINT: POST_RECOVERY (Verified)\\n");
+        const char *r_fail = assess_operator_log_report(
+            "CHECKPOINT: PRE_USB_HOST (switching)\\nCHECKPOINT: PRE_RECOVERY (SSD_DISCONNECTED)\\n"
+            "RECOVERY_STATUS: Failed\\nEXIT_CODE: 5\\nCHECKPOINT: POST_RECOVERY (Failed)\\n");
+        const char *r_none = assess_operator_log_report(
+            "CHECKPOINT: PRE_RECOVERY (NO_SSD_DETECTED)\\nRECOVERY_STATUS: Nothing to restore\\n"
+            "EXIT_CODE: 3\\nCHECKPOINT: POST_RECOVERY (Nothing to restore)\\n");
+        int ok = (strcmp(r_null, "Unknown") == 0 && strcmp(r_empty, "Unknown") == 0 &&
+                  strcmp(r_t_usb, "Unknown") == 0 && strcmp(r_t_ram, "Unknown") == 0 &&
+                  strcmp(r_t_post, "Unknown") == 0 && strcmp(r_no_ex, "Unknown") == 0 &&
+                  strcmp(r_ok, "Verified") == 0 && strcmp(r_fail, "Failed") == 0 &&
+                  strcmp(r_none, "Nothing to restore") == 0);
+        report_row("truncated_or_missing_operator_log",
+                   "6 truncated/missing->Unknown; 3 complete->exact",
+                   ok ? "all 9 log classifications matched" : "classification mismatch",
+                   ok, "pure assess_operator_log_report() C call");
+    }}
+
+    printf("RECOV_TABLE_END\\n");
+    raw_close(g_mock_fd);
+    if (g_fail) return 1;
+    printf("RECOV_SIM_OK\\n");
+    return 0;
+}}
+"""
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        c_path = tdir / "recov_sim_test.c"
+        bin_path = tdir / "recov_sim_test"
+        c_path.write_text(harness, encoding="utf8")
+        cc = shutil.which("cc")
+        cmd = [cc] if cc else [sys.executable, "-m", "ziglang", "cc"]
+        subprocess.run(
+            cmd + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I", str(HERE), str(c_path), "-o", str(bin_path)],
+            check=True,
+        )
+        r = subprocess.run([str(bin_path)], check=True, capture_output=True, text=True)
+        print(r.stdout, end="")
+        assert "RECOV_SIM_OK" in r.stdout
+        for name in (
+            "stock_full_patch_verified_restore",
+            "pre_modified_full_refused",
+            "pre_modified_partial_refused",
+            "mid_patch_write_fail_rollback",
+            "restore_open_fail_reports_failed",
+            "external_overwrite_reports_unknown",
+            "truncated_or_missing_operator_log",
+        ):
+            assert f"| {name} |" in r.stdout
+
+
 def test_optional_firmware_libraries_match_defines() -> None:
-    """When FX3_FW_ROOT or FX3A_FW_ROOT is set, verify every offset & original word against real .so files."""
+    """When FX3_FW_ROOT or FX3A_FW_ROOT is set, verify every offset & original word against real .so files.
+
+    kmod/*.ko files are checked only when kmod/ is unpacked under the FW root.
+    """
     roots = [Path(p) for p in (os.environ.get("FX3_FW_ROOT"), os.environ.get("FX3A_FW_ROOT")) if p]
     if not roots:
-        pytest.skip("FX3_FW_ROOT / FX3A_FW_ROOT not set")
+        pytest.skip("FX3_FW_ROOT / FX3A_FW_ROOT not set (Sony firmware binaries are not redistributed in git)")
     defs = parse_defines(HDR_PATH.read_text(encoding="utf8"))
     for root in roots:
         mcmn = (root / "lib/libInfraMediaCommon.so").read_bytes()
@@ -749,12 +1251,20 @@ def test_optional_firmware_libraries_match_defines() -> None:
             imm -= 1 << 21
         sda_off = (adrp_off & ~0xFFF) + (imm << 12) + ((add_new >> 10) & 0xFFF)
         assert mcmn[sda_off:sda_off + 9] == b"/dev/sda\x00"
-        # Confirm all 7 stock kmods present
-        for km in ("xhci-hcd.ko", "xhci-plat-hcd.ko", "usb_current.ko", "usb_buspwr.ko", "scsi_mod.ko", "sd_mod.ko", "usb-storage.ko"):
-            assert (root / "kmod" / km).is_file(), f"missing {km} in {root}"
-        # Confirm mp_infraIns symbol matches
-        with (root / "lib/libInfraMediaConfig.so").open("rb") as f:
-            ef = ELFFile(f)
-            dynsym = ef.get_section_by_name(".dynsym")
-            ins_sym = [s for s in dynsym.iter_symbols() if s.name == "_ZN20InfraMediaConfigMcmd11mp_infraInsE"]
-            assert ins_sym and ins_sym[0]["st_value"] == int(defs["MCFG_SINGLETON_PTR_OFF"])
+        # Confirm mp_infraIns symbol only when libInfraMediaConfig.so is present in this tree
+        mcfg_path = root / "lib/libInfraMediaConfig.so"
+        if mcfg_path.is_file():
+            with mcfg_path.open("rb") as f:
+                ef = ELFFile(f)
+                dynsym = ef.get_section_by_name(".dynsym")
+                ins_sym = [s for s in dynsym.iter_symbols() if s.name == "_ZN20InfraMediaConfigMcmd11mp_infraInsE"]
+                assert ins_sym and ins_sym[0]["st_value"] == int(defs["MCFG_SINGLETON_PTR_OFF"])
+        else:
+            print(f"[info] lib/libInfraMediaConfig.so not present under {root}; skipping mp_infraIns symbol check")
+        # Confirm all 7 stock kmods only when kmod/ is unpacked in this firmware root
+        kmod_dir = root / "kmod"
+        if kmod_dir.is_dir():
+            for km in ("xhci-hcd.ko", "xhci-plat-hcd.ko", "usb_current.ko", "usb_buspwr.ko", "scsi_mod.ko", "sd_mod.ko", "usb-storage.ko"):
+                assert (kmod_dir / km).is_file(), f"missing {km} in {root}"
+        else:
+            print(f"[info] kmod/ not present under {root}; skipping kmod file check")
