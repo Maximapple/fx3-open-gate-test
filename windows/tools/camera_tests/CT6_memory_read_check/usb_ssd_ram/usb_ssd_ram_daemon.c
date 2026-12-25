@@ -81,6 +81,7 @@ struct usb_host_state {
     int remote_started;
     int im_pid;
     int im_otg_fd;
+    int usb_touched;
 };
 
 struct scsi_patch_backup {
@@ -117,6 +118,92 @@ static void log_msg(const char *fmt, ...) {
     fputc('\n', stderr);
     fflush(stderr);
 }
+
+/* ======================== Stage 45 State & Recovery Classification ======================== */
+enum start_state_kind {
+    START_VERIFIED_STOCK = 0,
+    START_PRE_MODIFIED_FULL = 1,
+    START_PRE_MODIFIED_PARTIAL = 2,
+    START_UNEXPECTED = 3,
+};
+
+static const char *start_state_name(enum start_state_kind st) {
+    switch (st) {
+    case START_VERIFIED_STOCK:       return "VERIFIED_STOCK";
+    case START_PRE_MODIFIED_FULL:    return "PRE_MODIFIED_FULL";
+    case START_PRE_MODIFIED_PARTIAL: return "PRE_MODIFIED_PARTIAL";
+    default:                         return "UNEXPECTED";
+    }
+}
+
+static enum start_state_kind classify_starting_state(int devinfo_is_stock, int devinfo_is_repl,
+                                                     int words_stock, int words_repl,
+                                                     int total_words) {
+    if (total_words <= 0) return START_UNEXPECTED;
+    if (devinfo_is_stock && !devinfo_is_repl && words_stock == total_words && words_repl == 0) {
+        return START_VERIFIED_STOCK;
+    }
+    if (!devinfo_is_stock && devinfo_is_repl && words_repl == total_words && words_stock == 0) {
+        return START_PRE_MODIFIED_FULL;
+    }
+    if ((devinfo_is_stock || devinfo_is_repl) &&
+        !(devinfo_is_stock && devinfo_is_repl) &&
+        words_stock >= 0 && words_repl >= 0 &&
+        (words_stock + words_repl == total_words)) {
+        return START_PRE_MODIFIED_PARTIAL;
+    }
+    return START_UNEXPECTED;
+}
+
+enum restore_rc_kind {
+    RESTORE_UNKNOWN_EXTERNAL = -8,
+    RESTORE_NOTHING_TO_RESTORE = 0,
+    RESTORE_VERIFIED = 1,
+};
+
+static const char *classify_ram_recovery(int ram_touched, int restore_rc) {
+    if (!ram_touched && restore_rc == RESTORE_NOTHING_TO_RESTORE) {
+        return "Nothing to restore";
+    }
+    if (restore_rc == RESTORE_VERIFIED) {
+        return "Verified";
+    }
+    if (restore_rc == RESTORE_UNKNOWN_EXTERNAL) {
+        return "Unknown";
+    }
+    return "Failed";
+}
+
+static const char *classify_usb_recovery(int usb_touched, int teardown_rc) {
+    if (!usb_touched && teardown_rc == 0) {
+        return "Nothing to restore";
+    }
+    if (teardown_rc == 0) {
+        return "Verified";
+    }
+    return "Failed";
+}
+
+static const char *combine_recovery_status(const char *ram_st, const char *usb_st) {
+    if (strcmp(ram_st, "Failed") == 0 || strcmp(usb_st, "Failed") == 0) {
+        return "Failed";
+    }
+    if (strcmp(ram_st, "Unknown") == 0 || strcmp(usb_st, "Unknown") == 0) {
+        return "Unknown";
+    }
+    if (strcmp(ram_st, "Verified") == 0 || strcmp(usb_st, "Verified") == 0) {
+        return "Verified";
+    }
+    return "Nothing to restore";
+}
+
+static int compute_final_exit_code(int end_exit, const char *recovery_status) {
+    if (end_exit != 0) return end_exit;
+    if (strcmp(recovery_status, "Failed") == 0) return 5;
+    if (strcmp(recovery_status, "Unknown") == 0) return 6;
+    return 0;
+}
+/* ======================== End Stage 45 Classification ======================== */
 
 /* ======================== Optional Verified Tally LED ======================== */
 #if TARGET_HAS_VERIFIED_TALLY
@@ -669,7 +756,16 @@ static int discover_target_slot_path(int fd_mem, uint64_t mcfg_base, char *out_p
 }
 
 static int restore_slot_from_scsi_in_ram(int im_pid, struct scsi_patch_backup *bk) {
-    if (!bk || !bk->active || im_pid <= 0) return 0;
+    if (!bk) return RESTORE_NOTHING_TO_RESTORE;
+    int any_flag = bk->active || bk->devinfo_flipped;
+    for (int i = 0; i < 5; i++) {
+        if (bk->word_patched[i]) any_flag = 1;
+    }
+    if (!any_flag) return RESTORE_NOTHING_TO_RESTORE;
+    if (im_pid <= 0) {
+        log_msg("  WARN: restore impossible (invalid im_pid=%d)", im_pid);
+        return -1;
+    }
     char mp[64];
     snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
     int fd_mem = open(mp, O_RDWR);
@@ -678,28 +774,34 @@ static int restore_slot_from_scsi_in_ram(int im_pid, struct scsi_patch_backup *b
         return -1;
     }
 
-    int rc = 0;
+    int hard_err = 0;
+    int ext_changed = 0;
+    int needed_any = 0;
+    int restored_any = 0;
     if (bk->devinfo_flipped) {
+        needed_any = 1;
         uint64_t cur_fn = 0;
         if (mem_rd64(fd_mem, bk->devinfo_open_addr, &cur_fn) != 0) {
             log_msg("  WARN: restore read devinfo %s failed", bk->target_path);
-            rc = -2;
+            hard_err = -2;
         } else if (cur_fn == bk->new_open_fn) {
             if (mem_wr64(fd_mem, bk->devinfo_open_addr, bk->orig_open_fn) != 0) {
                 log_msg("  WARN: restore write devinfo %s failed errno=%d", bk->target_path, errno);
-                rc = -3;
+                hard_err = -3;
             } else {
                 uint64_t rb_fn = 0;
                 if (mem_rd64(fd_mem, bk->devinfo_open_addr, &rb_fn) != 0 || rb_fn != bk->orig_open_fn) {
                     log_msg("  WARN: restore verify devinfo %s failed", bk->target_path);
-                    rc = -4;
+                    hard_err = -4;
                 } else {
                     bk->devinfo_flipped = 0;
+                    restored_any = 1;
                     log_msg("  restored devinfo %s open -> 0x%llx",
                             bk->target_path, (unsigned long long)(bk->orig_open_fn - bk->mcmn_base));
                 }
             }
         } else {
+            ext_changed = 1;
             log_msg("  WARN: restore skipped devinfo %s (changed externally: 0x%llx)",
                     bk->target_path, (unsigned long long)cur_fn);
         }
@@ -709,43 +811,59 @@ static int restore_slot_from_scsi_in_ram(int im_pid, struct scsi_patch_backup *b
     int words_needed = 0;
     for (int i = 0; i < 5; i++) {
         if (!bk->word_patched[i]) continue;
+        needed_any = 1;
         words_needed++;
         uint32_t cur = 0;
         uint64_t addr = bk->mcmn_base + g_patches[i].off;
         if (mem_rd32(fd_mem, addr, &cur) != 0) {
             log_msg("  WARN: restore read %s failed", g_patches[i].tag);
-            rc = -5;
+            hard_err = -5;
             continue;
         }
         if (cur == g_patches[i].repl) {
             if (mem_wr32(fd_mem, addr, g_patches[i].orig) != 0) {
                 log_msg("  WARN: restore write %s failed errno=%d", g_patches[i].tag, errno);
-                rc = -6;
+                hard_err = -6;
                 continue;
             }
             uint32_t rb = 0;
             if (mem_rd32(fd_mem, addr, &rb) != 0 || rb != g_patches[i].orig) {
                 log_msg("  WARN: restore verify %s failed", g_patches[i].tag);
-                rc = -7;
+                hard_err = -7;
                 continue;
             }
             bk->word_patched[i] = 0;
             words_restored++;
+            restored_any = 1;
         } else {
+            ext_changed = 1;
             log_msg("  WARN: restore skipped %s (changed externally: 0x%08x)", g_patches[i].tag, cur);
         }
     }
     if (words_needed > 0) {
         log_msg("  restored scsi_open RAM words: %d/%d", words_restored, words_needed);
     }
-    if (rc == 0) bk->active = 0;
     close(fd_mem);
-    return rc;
+    if (hard_err != 0) {
+        bk->active = 1;
+        return hard_err;
+    }
+    if (ext_changed != 0) {
+        bk->active = 1;
+        return RESTORE_UNKNOWN_EXTERNAL;
+    }
+    bk->active = 0;
+    if (needed_any == 0) {
+        return RESTORE_NOTHING_TO_RESTORE;
+    }
+    return restored_any ? RESTORE_VERIFIED : RESTORE_NOTHING_TO_RESTORE;
 }
 
 static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char *target_path,
-                                     struct scsi_patch_backup *bk) {
+                                     struct scsi_patch_backup *bk,
+                                     enum start_state_kind *out_start_state) {
     memset(bk, 0, sizeof(*bk));
+    if (out_start_state) *out_start_state = START_UNEXPECTED;
     uint64_t dev_arr = 0;
     uint32_t dev_cnt = 0;
     if (mem_rd64(fd_mem, mcmn_base + MCMN_DEVINFO_PTR_OFF, &dev_arr) != 0 ||
@@ -791,18 +909,47 @@ static int patch_slot_to_scsi_in_ram(int fd_mem, uint64_t mcmn_base, const char 
         return -5;
     }
 
+    int devinfo_is_stock = (match_old == fn_rm_open);
+    int devinfo_is_repl  = (match_old == fn_scsi_open);
+
     /* 2. Preflight ALL 5 instruction words in mcmn_drv_scsi_open before writing anything. */
+    int words_stock = 0;
+    int words_repl = 0;
     for (int i = 0; i < 5; i++) {
         uint32_t cur = 0;
         if (mem_rd32(fd_mem, mcmn_base + g_patches[i].off, &cur) != 0) {
             log_msg("  ERR: patch %s read failed", g_patches[i].tag);
             return -6;
         }
-        if (cur != g_patches[i].orig && cur != g_patches[i].repl) {
+        if (cur == g_patches[i].orig) {
+            words_stock++;
+        } else if (cur == g_patches[i].repl) {
+            words_repl++;
+        } else {
             log_msg("  ERR: patch %s guard mismatch got=0x%08x orig=0x%08x",
                     g_patches[i].tag, cur, g_patches[i].orig);
+            if (out_start_state) *out_start_state = START_UNEXPECTED;
             return -7;
         }
+    }
+
+    enum start_state_kind st = classify_starting_state(
+        devinfo_is_stock, devinfo_is_repl, words_stock, words_repl, 5);
+    if (out_start_state) *out_start_state = st;
+    log_msg("STARTING_STATE: %s", start_state_name(st));
+
+    if (st == START_PRE_MODIFIED_FULL) {
+        log_msg("  ERR: target RAM is already fully modified — refusing with zero writes");
+        return -14;
+    }
+    if (st == START_PRE_MODIFIED_PARTIAL) {
+        log_msg("  ERR: target RAM is partially modified (devinfo=%s stock=%d repl=%d) — refusing with zero writes",
+                devinfo_is_stock ? "stock" : "repl", words_stock, words_repl);
+        return -13;
+    }
+    if (st != START_VERIFIED_STOCK) {
+        log_msg("  ERR: target RAM starting state is unexpected — refusing with zero writes");
+        return -7;
     }
 
     bk->mcmn_base = mcmn_base;
@@ -1091,21 +1238,39 @@ static int scan_other_sd_disk(char *out_name, size_t cap) {
     return found;
 }
 
-static void teardown_usb(struct usb_host_state *hs) {
+static int teardown_usb(struct usb_host_state *hs) {
+    if (!hs || !hs->usb_touched) {
+        return 0;
+    }
+    int err_mask = 0;
     if (hs->otg_fd >= 0) {
-        (void)ioctl(hs->otg_fd, OTGCORE_IOCTL_STOP);
+        if (ioctl(hs->otg_fd, OTGCORE_IOCTL_STOP) != 0) {
+            log_msg("  WARN: teardown otgcore STOP failed errno=%d", errno);
+            err_mask |= (1 << 0);
+        }
         close(hs->otg_fd);
         hs->otg_fd = -1;
     } else if (hs->remote_started && hs->im_pid > 0 && hs->im_otg_fd >= 0) {
-        (void)remote_otgcore_stop(hs->im_pid, hs->im_otg_fd);
+        if (remote_otgcore_stop(hs->im_pid, hs->im_otg_fd) != 0) {
+            log_msg("  WARN: teardown remote otgcore STOP failed");
+            err_mask |= (1 << 1);
+        }
         hs->remote_started = 0;
     }
     if (hs->bp_fd >= 0) {
-        (void)ioctl(hs->bp_fd, BUSPWR_IOCTL_SET_ROLE, 1UL);
+        if (ioctl(hs->bp_fd, BUSPWR_IOCTL_SET_ROLE, 1UL) != 0) {
+            log_msg("  WARN: teardown buspwr SET_ROLE(1) failed errno=%d", errno);
+            err_mask |= (1 << 2);
+        }
         close(hs->bp_fd);
         hs->bp_fd = -1;
     }
-    (void)write_sysfs_str(USB_PWR_CTRL_PATH, "auto");
+    int prc = write_sysfs_str(USB_PWR_CTRL_PATH, "auto");
+    if (prc != 0) {
+        log_msg("  WARN: teardown usb power/control auto failed rc=%d", prc);
+        err_mask |= (1 << 3);
+    }
+    return (err_mask == 0) ? 0 : -err_mask;
 }
 
 int main(void) {
@@ -1120,30 +1285,57 @@ int main(void) {
         return 0;
     }
 
+    int im_pid = -1;
+    int fd_mem = -1;
+    struct usb_host_state hs = {
+        .otg_fd = -1,
+        .bp_fd = -1,
+        .remote_started = 0,
+        .im_pid = -1,
+        .im_otg_fd = -1,
+        .usb_touched = 0,
+    };
+    struct scsi_patch_backup patch_bk;
+    memset(&patch_bk, 0, sizeof(patch_bk));
+    enum start_state_kind start_state = START_UNEXPECTED;
+    const char *start_state_str = "UNCHECKED";
+    char end_reason_buf[64];
+    end_reason_buf[0] = '\0';
+    const char *end_reason = "UNKNOWN";
+    int end_exit = 0;
+    int blink_count = 0;
+    int blink_ms = 0;
+
     log_msg("== %s RAM-Only USB-C 3.0 SSD Recorder (%s) ==", TARGET_LABEL, TARGET_SLOT_DESC);
     log_msg("STATUS: OFFLINE-EMULATED ONLY — not yet tested on physical hardware");
     tally_init();
     tally_blink(2, 100);
 
     sleep(2);
-    int im_pid = find_im_pid();
+    im_pid = find_im_pid();
+    hs.im_pid = im_pid;
     uint64_t mcmn_base = 0, mcfg_base = 0;
     int lib_rc = (im_pid > 0) ? find_im_libs(im_pid, &mcmn_base, &mcfg_base) : -1;
     log_msg("[0] im.elf pid=%d lib_rc=%d mcmn=0x%llx mcfg=0x%llx",
             im_pid, lib_rc, (unsigned long long)mcmn_base, (unsigned long long)mcfg_base);
     if (im_pid <= 0 || lib_rc != 0) {
         log_msg("OUTCOME: FAIL_NO_IM_LIBS");
-        tally_blink(5, 80);
-        return 1;
+        end_reason = "FAIL_NO_IM_LIBS";
+        end_exit = 1;
+        blink_count = 5;
+        blink_ms = 80;
+        goto cleanup;
     }
 
     char mp[64];
     snprintf(mp, sizeof(mp), "/proc/%d/mem", im_pid);
-    int fd_mem = open(mp, O_RDWR);
+    fd_mem = open(mp, O_RDWR);
     if (fd_mem < 0) {
         log_msg("ERR: open %s errno=%d", mp, errno);
         log_msg("OUTCOME: FAIL_IM_MEM");
-        return 1;
+        end_reason = "FAIL_IM_MEM";
+        end_exit = 1;
+        goto cleanup;
     }
 
     /* Ensure stock Sony USB 3.0 Host + SCSI kernel modules are present. */
@@ -1153,23 +1345,24 @@ int main(void) {
     /* Countdown + UDC state check before switching to host mode. */
     log_msg("[2] unplug PC USB-C cable (switching to USB3 host in 6s)");
     for (int s = 6; s > 0 && !g_stop; s--) sleep(1);
-    if (g_stop) { close(fd_mem); return 0; }
+    if (g_stop) {
+        end_reason = "SIGNAL_STOP";
+        end_exit = 0;
+        goto cleanup;
+    }
 
     if (!check_udc_disconnected(10)) {
         log_msg("OUTCOME: REFUSED_USB_HOST_CABLE_ATTACHED");
-        close(fd_mem);
-        tally_blink(5, 80);
-        return 2;
+        end_reason = "REFUSED_USB_HOST_CABLE_ATTACHED";
+        end_exit = 2;
+        blink_count = 5;
+        blink_ms = 80;
+        goto cleanup;
     }
 
+    hs.usb_touched = 1;
     int prc = write_sysfs_str(USB_PWR_CTRL_PATH, "on");
-    struct usb_host_state hs = {
-        .otg_fd = -1,
-        .bp_fd = open("/dev/usb/buspwr", O_RDWR),
-        .remote_started = 0,
-        .im_pid = im_pid,
-        .im_otg_fd = -1,
-    };
+    hs.bp_fd = open("/dev/usb/buspwr", O_RDWR);
     int brc = (hs.bp_fd >= 0) ? ioctl(hs.bp_fd, BUSPWR_IOCTL_SET_ROLE, 2UL) : -1;
     usleep(300000u);
 
@@ -1193,10 +1386,11 @@ int main(void) {
     }
     if (!host_ok) {
         log_msg("OUTCOME: FAIL_USB_HOST");
-        teardown_usb(&hs);
-        close(fd_mem);
-        tally_blink(5, 80);
-        return 2;
+        end_reason = "FAIL_USB_HOST";
+        end_exit = 2;
+        blink_count = 5;
+        blink_ms = 80;
+        goto cleanup;
     }
 
     log_msg("[3] waiting up to 30s for /dev/sda (exFAT USB-C SSD)");
@@ -1232,33 +1426,46 @@ int main(void) {
 
     if (sda_refused) {
         log_msg("OUTCOME: REFUSED_NON_EXFAT_SSD");
-        teardown_usb(&hs);
-        close(fd_mem);
-        tally_blink(5, 80);
-        return 3;
+        end_reason = "REFUSED_NON_EXFAT_SSD";
+        end_exit = 3;
+        blink_count = 5;
+        blink_ms = 80;
+        goto cleanup;
     }
 
     if (!sda_ok) {
         log_msg("OUTCOME: NO_SSD_DETECTED");
-        teardown_usb(&hs);
-        close(fd_mem);
-        tally_blink(3, 120);
-        return 3;
+        end_reason = "NO_SSD_DETECTED";
+        end_exit = 3;
+        blink_count = 3;
+        blink_ms = 120;
+        goto cleanup;
     }
 
     log_msg("[4] discovering live target slot & patching im.elf RAM");
     char target_path[24];
-    struct scsi_patch_backup patch_bk;
-    memset(&patch_bk, 0, sizeof(patch_bk));
     int drc = discover_target_slot_path(fd_mem, mcfg_base, target_path, sizeof(target_path));
-    int pr = (drc == 0) ? patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path, &patch_bk) : drc;
+    int pr = (drc == 0)
+        ? patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path, &patch_bk, &start_state)
+        : drc;
+    if (drc == 0) {
+        start_state_str = start_state_name(start_state);
+    }
     close(fd_mem);
+    fd_mem = -1;
     if (pr != 0) {
-        if (patch_bk.active) (void)restore_slot_from_scsi_in_ram(im_pid, &patch_bk);
-        log_msg("OUTCOME: FAIL_PATCH_%d", pr);
-        teardown_usb(&hs);
-        tally_blink(5, 80);
-        return 4;
+        if (pr == -13 || pr == -14) {
+            log_msg("OUTCOME: REFUSED_NON_STOCK_START");
+            end_reason = "REFUSED_NON_STOCK_START";
+        } else {
+            log_msg("OUTCOME: FAIL_PATCH_%d", pr);
+            snprintf(end_reason_buf, sizeof(end_reason_buf), "FAIL_PATCH_%d", pr);
+            end_reason = end_reason_buf;
+        }
+        end_exit = 4;
+        blink_count = 5;
+        blink_ms = 80;
+        goto cleanup;
     }
 
     log_msg("OUTCOME: USB_SSD_RAM_ARMED (%s %s -> /dev/sda)", TARGET_SLOT_DESC, target_path);
@@ -1267,6 +1474,7 @@ int main(void) {
     /* Hold loop: monitor /dev/sda disappearance and /dev/sd* re-enumeration.
      * On disconnect or SIGTERM/SIGINT, restore TARGET_SLOT_DESC -> mcmn_drv_rm_open + 5 original words
      * and tear down USB host mode cleanly. */
+    int disconnected = 0;
     char last_renum[32];
     last_renum[0] = '\0';
     while (!g_stop) {
@@ -1284,10 +1492,41 @@ int main(void) {
             if (scan_other_sd_disk(other_sd, sizeof(other_sd))) {
                 log_msg("WARN: SSD_RENUMBERED (/dev/%s detected after disconnect)", other_sd);
             }
+            disconnected = 1;
             break;
         }
     }
-    (void)restore_slot_from_scsi_in_ram(im_pid, &patch_bk);
-    teardown_usb(&hs);
-    return 0;
+    end_reason = disconnected ? "SSD_DISCONNECTED" : "SIGNAL_STOP";
+    end_exit = 0;
+
+cleanup:
+    if (fd_mem >= 0) {
+        close(fd_mem);
+        fd_mem = -1;
+    }
+    int ram_touched = patch_bk.active ? 1 : 0;
+    if (patch_bk.devinfo_flipped) ram_touched = 1;
+    for (int i = 0; i < 5; i++) {
+        if (patch_bk.word_patched[i]) ram_touched = 1;
+    }
+    int restore_rc = ram_touched
+        ? restore_slot_from_scsi_in_ram(im_pid, &patch_bk)
+        : RESTORE_NOTHING_TO_RESTORE;
+    int teardown_rc = hs.usb_touched ? teardown_usb(&hs) : 0;
+
+    const char *ram_st = classify_ram_recovery(ram_touched, restore_rc);
+    const char *usb_st = classify_usb_recovery(hs.usb_touched, teardown_rc);
+    const char *recovery_status = combine_recovery_status(ram_st, usb_st);
+    int final_exit = compute_final_exit_code(end_exit, recovery_status);
+
+    log_msg("STARTING_STATE: %s", start_state_str);
+    log_msg("END_REASON: %s", end_reason);
+    log_msg("RECOVERY_RAM: %s (rc=%d)", ram_st, restore_rc);
+    log_msg("RECOVERY_USB: %s (rc=%d)", usb_st, teardown_rc);
+    log_msg("RECOVERY_STATUS: %s", recovery_status);
+    log_msg("EXIT_CODE: %d", final_exit);
+
+    if (blink_count > 0) tally_blink(blink_count, blink_ms);
+    close(lock_fd);
+    return final_exit;
 }

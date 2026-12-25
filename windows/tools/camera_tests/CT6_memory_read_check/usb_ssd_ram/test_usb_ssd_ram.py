@@ -370,6 +370,113 @@ int main(int argc, char **argv) {{
         assert run_img("short.img", b"\x00" * 128) == "-1:unreadable_lba0"
 
 
+def _extract_c_stage45_block() -> str:
+    src = DAEMON_C.read_text(encoding="utf8")
+    m = re.search(
+        r"/\* ======================== Stage 45 State & Recovery Classification ======================== \*/(.*?)"
+        r"/\* ======================== End Stage 45 Classification ======================== \*/",
+        src,
+        flags=re.S,
+    )
+    assert m is not None, "could not extract Stage 45 classification block"
+    return m.group(1)
+
+
+def test_stage45_classification_real_c_block() -> None:
+    """Compile the actual Stage-45 C classification helpers on host and test every matrix."""
+    block = _extract_c_stage45_block()
+    harness = f"""
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+{block}
+static int g_fail = 0;
+static void chk_str(const char *label, const char *got, const char *exp) {{
+    if (strcmp(got, exp) != 0) {{
+        fprintf(stderr, "FAIL %s: got=%s exp=%s\\n", label, got, exp);
+        g_fail++;
+    }}
+}}
+static void chk_int(const char *label, int got, int exp) {{
+    if (got != exp) {{
+        fprintf(stderr, "FAIL %s: got=%d exp=%d\\n", label, got, exp);
+        g_fail++;
+    }}
+}}
+int main(void) {{
+    chk_str("name_stock", start_state_name(START_VERIFIED_STOCK), "VERIFIED_STOCK");
+    chk_str("name_full", start_state_name(START_PRE_MODIFIED_FULL), "PRE_MODIFIED_FULL");
+    chk_str("name_part", start_state_name(START_PRE_MODIFIED_PARTIAL), "PRE_MODIFIED_PARTIAL");
+    chk_str("name_unexp", start_state_name(START_UNEXPECTED), "UNEXPECTED");
+
+    /* Starting-state classification */
+    chk_int("ss_verified_stock", classify_starting_state(1, 0, 5, 0, 5), START_VERIFIED_STOCK);
+    chk_int("ss_pre_full", classify_starting_state(0, 1, 0, 5, 5), START_PRE_MODIFIED_FULL);
+    chk_int("ss_partial_devinfo_only", classify_starting_state(0, 1, 5, 0, 5), START_PRE_MODIFIED_PARTIAL);
+    for (int r = 1; r <= 4; r++) {{
+        chk_int("ss_partial_stock_dev", classify_starting_state(1, 0, 5 - r, r, 5), START_PRE_MODIFIED_PARTIAL);
+        chk_int("ss_partial_repl_dev", classify_starting_state(0, 1, 5 - r, r, 5), START_PRE_MODIFIED_PARTIAL);
+    }}
+    chk_int("ss_unexp_total_zero", classify_starting_state(1, 0, 0, 0, 0), START_UNEXPECTED);
+    chk_int("ss_unexp_total_neg", classify_starting_state(1, 0, 0, 0, -1), START_UNEXPECTED);
+    chk_int("ss_unexp_no_flag", classify_starting_state(0, 0, 5, 0, 5), START_UNEXPECTED);
+    chk_int("ss_unexp_both_flags", classify_starting_state(1, 1, 5, 0, 5), START_UNEXPECTED);
+    chk_int("ss_unexp_word_sum", classify_starting_state(1, 0, 3, 1, 5), START_UNEXPECTED);
+    chk_int("ss_unexp_neg_word", classify_starting_state(1, 0, 6, -1, 5), START_UNEXPECTED);
+
+    /* RAM recovery classification */
+    chk_str("ram_untouched_0", classify_ram_recovery(0, RESTORE_NOTHING_TO_RESTORE), "Nothing to restore");
+    chk_str("ram_touched_1", classify_ram_recovery(1, RESTORE_VERIFIED), "Verified");
+    chk_str("ram_touched_ext", classify_ram_recovery(1, RESTORE_UNKNOWN_EXTERNAL), "Unknown");
+    chk_str("ram_touched_0", classify_ram_recovery(1, RESTORE_NOTHING_TO_RESTORE), "Failed");
+    for (int rc = -7; rc <= -1; rc++) {{
+        chk_str("ram_touched_err", classify_ram_recovery(1, rc), "Failed");
+    }}
+
+    /* USB recovery classification */
+    chk_str("usb_untouched_0", classify_usb_recovery(0, 0), "Nothing to restore");
+    chk_str("usb_touched_0", classify_usb_recovery(1, 0), "Verified");
+    chk_str("usb_touched_neg1", classify_usb_recovery(1, -1), "Failed");
+    chk_str("usb_touched_neg8", classify_usb_recovery(1, -8), "Failed");
+
+    /* Combine priority matrix: Failed > Unknown > Verified > Nothing to restore */
+    const char *vals[4] = {{"Nothing to restore", "Verified", "Unknown", "Failed"}};
+    for (int i = 0; i < 4; i++) {{
+        for (int j = 0; j < 4; j++) {{
+            const char *exp = vals[i > j ? i : j];
+            chk_str("combine", combine_recovery_status(vals[i], vals[j]), exp);
+        }}
+    }}
+
+    /* Final exit code precedence */
+    chk_int("exit_0_verified", compute_final_exit_code(0, "Verified"), 0);
+    chk_int("exit_0_nothing", compute_final_exit_code(0, "Nothing to restore"), 0);
+    chk_int("exit_0_failed", compute_final_exit_code(0, "Failed"), 5);
+    chk_int("exit_0_unknown", compute_final_exit_code(0, "Unknown"), 6);
+    chk_int("exit_4_failed", compute_final_exit_code(4, "Failed"), 4);
+    chk_int("exit_4_verified", compute_final_exit_code(4, "Verified"), 4);
+    chk_int("exit_2_failed", compute_final_exit_code(2, "Failed"), 2);
+
+    if (g_fail) return 1;
+    printf("STAGE45_OK\\n");
+    return 0;
+}}
+"""
+    with tempfile.TemporaryDirectory() as td:
+        tdir = Path(td)
+        c_path = tdir / "stage45_test.c"
+        bin_path = tdir / "stage45_test"
+        c_path.write_text(harness, encoding="utf8")
+        cc = shutil.which("cc")
+        cmd = [cc] if cc else [sys.executable, "-m", "ziglang", "cc"]
+        subprocess.run(
+            cmd + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", str(c_path), "-o", str(bin_path)],
+            check=True,
+        )
+        r = subprocess.run([str(bin_path)], check=True, capture_output=True, text=True)
+        assert r.stdout.strip() == "STAGE45_OK"
+
+
 def test_daemon_hardening_invariants() -> None:
     src = _strip_c_comments(DAEMON_C.read_text(encoding="utf8"))
     # Fix 1: ptrace waitpid status checks & dead-tracee guard
@@ -396,6 +503,11 @@ def test_daemon_hardening_invariants() -> None:
     # Fix 8: daemon still emits ARMED only after patch
     assert "OUTCOME: USB_SSD_RAM_ARMED" in src
     assert src.index("patch_slot_to_scsi_in_ram(fd_mem") < src.index("OUTCOME: USB_SSD_RAM_ARMED")
+    # Stage 45: non-ignored recovery + separated summary + non-stock start refusal
+    assert "(void)restore_slot_from_scsi_in_ram" not in src
+    assert "int teardown_usb(" in src
+    for tok in ("STARTING_STATE:", "END_REASON:", "RECOVERY_STATUS:", "EXIT_CODE:", "OUTCOME: REFUSED_NON_STOCK_START"):
+        assert tok in src, f"missing Stage 45 token: {tok}"
 
 
 def test_runner_outcomes_and_clear_result() -> None:
