@@ -119,6 +119,11 @@ static void log_msg(const char *fmt, ...) {
     fflush(stderr);
 }
 
+static void log_checkpoint(const char *stage, const char *detail) {
+    log_msg("CHECKPOINT: %s (%s)", stage, detail ? detail : "");
+    (void)fsync(fileno(stderr));
+}
+
 /* ======================== Stage 45 State & Recovery Classification ======================== */
 enum start_state_kind {
     START_VERIFIED_STOCK = 0,
@@ -202,6 +207,81 @@ static int compute_final_exit_code(int end_exit, const char *recovery_status) {
     if (strcmp(recovery_status, "Failed") == 0) return 5;
     if (strcmp(recovery_status, "Unknown") == 0) return 6;
     return 0;
+}
+
+struct ssd_identity {
+    uint64_t size_bytes;
+    uint64_t vbr_lba;
+    uint32_t vol_serial;
+    char vendor[32];
+    char model[64];
+    char sysfs_devpath[160];
+    char fs_kind[32];
+};
+
+static int ssd_identity_matches(const struct ssd_identity *expected,
+                                const struct ssd_identity *current,
+                                char *mismatch_reason, size_t cap) {
+    if (mismatch_reason && cap > 0) mismatch_reason[0] = '\0';
+    if (!expected || !current) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "null_identity");
+        return 0;
+    }
+    if (expected->size_bytes != current->size_bytes) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "size_bytes");
+        return 0;
+    }
+    if (expected->vbr_lba != current->vbr_lba) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "vbr_lba");
+        return 0;
+    }
+    if (expected->vol_serial != current->vol_serial) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "vol_serial");
+        return 0;
+    }
+    if (strcmp(expected->vendor, current->vendor) != 0) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "vendor");
+        return 0;
+    }
+    if (strcmp(expected->model, current->model) != 0) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "model");
+        return 0;
+    }
+    if (strcmp(expected->sysfs_devpath, current->sysfs_devpath) != 0) {
+        if (mismatch_reason && cap > 0) snprintf(mismatch_reason, cap, "sysfs_devpath");
+        return 0;
+    }
+    return 1;
+}
+
+__attribute__((unused))
+static const char *assess_operator_log_report(const char *log_text) {
+    if (!log_text || !log_text[0]) return "Unknown";
+    int entered_critical = (strstr(log_text, "CHECKPOINT: PRE_USB_HOST") != NULL) ||
+                           (strstr(log_text, "CHECKPOINT: PRE_RAM_PATCH") != NULL);
+    if (entered_critical) {
+        if (strstr(log_text, "CHECKPOINT: POST_RECOVERY") == NULL ||
+            strstr(log_text, "RECOVERY_STATUS: ") == NULL ||
+            strstr(log_text, "EXIT_CODE: ") == NULL) {
+            return "Unknown";
+        }
+    }
+    const char *needle = "RECOVERY_STATUS: ";
+    const char *last = NULL;
+    const char *p = log_text;
+    while ((p = strstr(p, needle)) != NULL) {
+        last = p;
+        p += strlen(needle);
+    }
+    if (!last) return "Unknown";
+    const char *val = last + strlen(needle);
+    size_t len = 0;
+    while (val[len] != '\0' && val[len] != '\r' && val[len] != '\n') len++;
+    if (len == 8 && memcmp(val, "Verified", 8) == 0) return "Verified";
+    if (len == 6 && memcmp(val, "Failed", 6) == 0) return "Failed";
+    if (len == 7 && memcmp(val, "Unknown", 7) == 0) return "Unknown";
+    if (len == 18 && memcmp(val, "Nothing to restore", 18) == 0) return "Nothing to restore";
+    return "Unknown";
 }
 /* ======================== End Stage 45 Classification ======================== */
 
@@ -1082,8 +1162,11 @@ static int is_exfat_vbr(const uint8_t *sec) {
     return (memcmp(sec + 3, "EXFAT   ", 8) == 0);
 }
 
-static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size_t kind_cap) {
+static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size_t kind_cap,
+                               uint32_t *out_vol_serial, uint64_t *out_vbr_lba) {
     if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "unknown");
+    if (out_vol_serial) *out_vol_serial = 0u;
+    if (out_vbr_lba) *out_vbr_lba = 0ULL;
     uint8_t sec0[512];
     if (read_sector_checked(fd, disk_bytes, 0ULL, sec0) != 0) {
         if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "unreadable_lba0");
@@ -1093,6 +1176,8 @@ static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size
     /* (a) Superfloppy: exFAT VBR directly at LBA 0. */
     if (is_exfat_vbr(sec0)) {
         if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "superfloppy");
+        if (out_vol_serial) *out_vol_serial = rd_le32(sec0 + 0x64);
+        if (out_vbr_lba) *out_vbr_lba = 0ULL;
         return 1;
     }
 
@@ -1116,6 +1201,8 @@ static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size
         uint8_t vbr[512];
         if (read_sector_checked(fd, disk_bytes, (uint64_t)lba_start, vbr) == 0 && is_exfat_vbr(vbr)) {
             if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "mbr_p%d", i + 1);
+            if (out_vol_serial) *out_vol_serial = rd_le32(vbr + 0x64);
+            if (out_vbr_lba) *out_vbr_lba = (uint64_t)lba_start;
             return 1;
         }
     }
@@ -1146,6 +1233,8 @@ static int validate_exfat_disk(int fd, uint64_t disk_bytes, char *out_kind, size
                     uint8_t vbr[512];
                     if (read_sector_checked(fd, disk_bytes, first_lba, vbr) == 0 && is_exfat_vbr(vbr)) {
                         if (out_kind && kind_cap > 0) snprintf(out_kind, kind_cap, "gpt_p%u", i + 1u);
+                        if (out_vol_serial) *out_vol_serial = rd_le32(vbr + 0x64);
+                        if (out_vbr_lba) *out_vbr_lba = first_lba;
                         return 1;
                     }
                 }
@@ -1210,10 +1299,29 @@ static int check_udc_disconnected(int timeout_sec) {
     }
 }
 
-static int sda_present_ro(void) {
+static int read_sysfs_sda_identity(struct ssd_identity *out,
+                                   uint64_t size_bytes, uint64_t vbr_lba,
+                                   uint32_t vol_serial, const char *fs_kind) {
+    memset(out, 0, sizeof(*out));
+    out->size_bytes = size_bytes;
+    out->vbr_lba = vbr_lba;
+    out->vol_serial = vol_serial;
+    if (fs_kind) snprintf(out->fs_kind, sizeof(out->fs_kind), "%s", fs_kind);
+    (void)read_sysfs_trim("/sys/block/sda/device/vendor", out->vendor, sizeof(out->vendor));
+    (void)read_sysfs_trim("/sys/block/sda/device/model", out->model, sizeof(out->model));
+    ssize_t rl = readlink("/sys/block/sda", out->sysfs_devpath, sizeof(out->sysfs_devpath) - 1);
+    out->sysfs_devpath[(rl > 0) ? (size_t)rl : 0] = '\0';
+    return 0;
+}
+
+static int read_current_sda_sysfs(struct ssd_identity *out, const struct ssd_identity *armed) {
     char tmp[32];
     if (read_sysfs_trim("/sys/block/sda/size", tmp, sizeof(tmp)) != 0) return 0;
-    return (strtoull(tmp, NULL, 10) > 0ULL) ? 1 : 0;
+    uint64_t sectors = (uint64_t)strtoull(tmp, NULL, 10);
+    if (sectors == 0ULL) return 0;
+    uint64_t bytes = (sectors > (UINT64_MAX / 512ULL)) ? 0ULL : (sectors * 512ULL);
+    (void)read_sysfs_sda_identity(out, bytes, armed->vbr_lba, armed->vol_serial, armed->fs_kind);
+    return 1;
 }
 
 static int scan_other_sd_disk(char *out_name, size_t cap) {
@@ -1297,6 +1405,8 @@ int main(void) {
     };
     struct scsi_patch_backup patch_bk;
     memset(&patch_bk, 0, sizeof(patch_bk));
+    struct ssd_identity armed_id;
+    memset(&armed_id, 0, sizeof(armed_id));
     enum start_state_kind start_state = START_UNEXPECTED;
     const char *start_state_str = "UNCHECKED";
     char end_reason_buf[64];
@@ -1360,6 +1470,7 @@ int main(void) {
         goto cleanup;
     }
 
+    log_checkpoint("PRE_USB_HOST", "switching USB-C to host mode");
     hs.usb_touched = 1;
     int prc = write_sysfs_str(USB_PWR_CTRL_PATH, "on");
     hs.bp_fd = open("/dev/usb/buspwr", O_RDWR);
@@ -1405,7 +1516,10 @@ int main(void) {
             if (ioctl(sfd, BLKGETSIZE64, &sz) == 0 && sz > 0) {
                 ssd_bytes = sz;
                 char fs_kind[32];
-                int ex_rc = validate_exfat_disk(sfd, ssd_bytes, fs_kind, sizeof(fs_kind));
+                uint32_t vol_serial = 0u;
+                uint64_t vbr_lba = 0ULL;
+                int ex_rc = validate_exfat_disk(sfd, ssd_bytes, fs_kind, sizeof(fs_kind),
+                                                &vol_serial, &vbr_lba);
                 log_msg("  detected /dev/sda %.2f GB exfat=%d kind=%s",
                         (double)ssd_bytes / (1024.0 * 1024.0 * 1024.0),
                         (ex_rc > 0) ? 1 : 0, fs_kind);
@@ -1414,6 +1528,15 @@ int main(void) {
                     sda_refused = 1;
                     break;
                 }
+                (void)read_sysfs_sda_identity(&armed_id, ssd_bytes, vbr_lba, vol_serial, fs_kind);
+                log_msg("SSD_IDENTITY: size=%llu vbr_lba=%llu vol_serial=0x%08x kind=%s vendor=\"%s\" model=\"%s\" devpath=\"%s\"",
+                        (unsigned long long)armed_id.size_bytes,
+                        (unsigned long long)armed_id.vbr_lba,
+                        armed_id.vol_serial,
+                        armed_id.fs_kind,
+                        armed_id.vendor,
+                        armed_id.model,
+                        armed_id.sysfs_devpath);
                 sda_ok = 1;
                 log_ssd_usb_diagnostics();
                 break;
@@ -1445,11 +1568,14 @@ int main(void) {
     log_msg("[4] discovering live target slot & patching im.elf RAM");
     char target_path[24];
     int drc = discover_target_slot_path(fd_mem, mcfg_base, target_path, sizeof(target_path));
-    int pr = (drc == 0)
-        ? patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path, &patch_bk, &start_state)
-        : drc;
+    int pr = drc;
     if (drc == 0) {
+        log_checkpoint("PRE_RAM_PATCH", target_path);
+        pr = patch_slot_to_scsi_in_ram(fd_mem, mcmn_base, target_path, &patch_bk, &start_state);
         start_state_str = start_state_name(start_state);
+        char cp_buf[64];
+        snprintf(cp_buf, sizeof(cp_buf), "pr=%d state=%s", pr, start_state_str);
+        log_checkpoint("POST_RAM_PATCH", cp_buf);
     }
     close(fd_mem);
     fd_mem = -1;
@@ -1475,6 +1601,7 @@ int main(void) {
      * On disconnect or SIGTERM/SIGINT, restore TARGET_SLOT_DESC -> mcmn_drv_rm_open + 5 original words
      * and tear down USB host mode cleanly. */
     int disconnected = 0;
+    int identity_changed = 0;
     char last_renum[32];
     last_renum[0] = '\0';
     while (!g_stop) {
@@ -1486,7 +1613,8 @@ int main(void) {
                     other_sd, TARGET_SLOT_DESC);
             snprintf(last_renum, sizeof(last_renum), "%s", other_sd);
         }
-        if (!sda_present_ro()) {
+        struct ssd_identity cur_id;
+        if (!read_current_sda_sysfs(&cur_id, &armed_id)) {
             log_msg("WARN: SSD_DISCONNECTED (/dev/sda disappeared — restoring %s and tearing down)",
                     TARGET_SLOT_DESC);
             if (scan_other_sd_disk(other_sd, sizeof(other_sd))) {
@@ -1495,11 +1623,29 @@ int main(void) {
             disconnected = 1;
             break;
         }
+        char mismatch_field[32];
+        if (!ssd_identity_matches(&armed_id, &cur_id, mismatch_field, sizeof(mismatch_field))) {
+            int vfd = open("/dev/sda", O_RDONLY);
+            if (vfd >= 0) {
+                uint8_t vbr[512];
+                if (read_sector_checked(vfd, cur_id.size_bytes, armed_id.vbr_lba, vbr) == 0 &&
+                    is_exfat_vbr(vbr)) {
+                    log_msg("  observed vbr vol_serial=0x%08x at lba=%llu",
+                            rd_le32(vbr + 0x64), (unsigned long long)armed_id.vbr_lba);
+                }
+                close(vfd);
+            }
+            log_msg("WARN: SSD_IDENTITY_CHANGED (field=%s)", mismatch_field);
+            identity_changed = 1;
+            break;
+        }
     }
-    end_reason = disconnected ? "SSD_DISCONNECTED" : "SIGNAL_STOP";
+    end_reason = identity_changed ? "SSD_IDENTITY_CHANGED" :
+                 (disconnected ? "SSD_DISCONNECTED" : "SIGNAL_STOP");
     end_exit = 0;
 
 cleanup:
+    log_checkpoint("PRE_RECOVERY", end_reason);
     if (fd_mem >= 0) {
         close(fd_mem);
         fd_mem = -1;
@@ -1525,6 +1671,7 @@ cleanup:
     log_msg("RECOVERY_USB: %s (rc=%d)", usb_st, teardown_rc);
     log_msg("RECOVERY_STATUS: %s", recovery_status);
     log_msg("EXIT_CODE: %d", final_exit);
+    log_checkpoint("POST_RECOVERY", recovery_status);
 
     if (blink_count > 0) tally_blink(blink_count, blink_ms);
     close(lock_fd);

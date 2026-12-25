@@ -298,9 +298,11 @@ int main(int argc, char **argv) {{
     if (fd < 0) return 98;
     off_t sz = lseek(fd, 0, SEEK_END);
     char kind[32];
-    int rc = validate_exfat_disk(fd, (uint64_t)(sz > 0 ? sz : 0), kind, sizeof(kind));
+    uint32_t vol_serial = 0u;
+    uint64_t vbr_lba = 0ULL;
+    int rc = validate_exfat_disk(fd, (uint64_t)(sz > 0 ? sz : 0), kind, sizeof(kind), &vol_serial, &vbr_lba);
     close(fd);
-    printf("%d:%s\\n", rc, kind);
+    printf("%d:%s:%llu:0x%08x\\n", rc, kind, (unsigned long long)vbr_lba, vol_serial);
     return 0;
 }}
 """
@@ -322,14 +324,15 @@ int main(int argc, char **argv) {{
             r = subprocess.run([str(bin_path), str(p)], check=True, capture_output=True, text=True)
             return r.stdout.strip()
 
-        def exfat_vbr() -> bytes:
+        def exfat_vbr(vol_serial: int) -> bytes:
             b = bytearray(512)
             b[3:11] = b"EXFAT   "
+            struct.pack_into("<I", b, 0x64, vol_serial)
             b[510:512] = b"\x55\xaa"
             return bytes(b)
 
         # (a) Superfloppy exFAT at LBA 0
-        assert run_img("superfloppy.img", exfat_vbr() + b"\x00" * 512) == "1:superfloppy"
+        assert run_img("superfloppy.img", exfat_vbr(0x11223344) + b"\x00" * 512) == "1:superfloppy:0:0x11223344"
 
         # (b) MBR partition 2 -> exFAT VBR at LBA 4
         mbr = bytearray(512 * 8)
@@ -337,8 +340,8 @@ int main(int argc, char **argv) {{
         p2 = 446 + 16
         mbr[p2 + 4] = 0x07
         struct.pack_into("<II", mbr, p2 + 8, 4, 4)
-        mbr[4 * 512:5 * 512] = exfat_vbr()
-        assert run_img("mbr_exfat.img", bytes(mbr)) == "1:mbr_p2"
+        mbr[4 * 512:5 * 512] = exfat_vbr(0xAABBCCDD)
+        assert run_img("mbr_exfat.img", bytes(mbr)) == "1:mbr_p2:4:0xaabbccdd"
 
         # (c) Protective MBR (0xEE) -> GPT with empty entry 0 and exFAT entry 1 at LBA 34
         gpt_img = bytearray(512 * 40)
@@ -350,24 +353,24 @@ int main(int argc, char **argv) {{
         ent1 = 2 * 512 + 128
         gpt_img[ent1:ent1 + 16] = b"\xa2\xa0\xd0\xeb\xe5\xb9\x33\x44\x87\xc0\x68\xb6\xb7\x26\x99\xc7"
         struct.pack_into("<QQ", gpt_img, ent1 + 32, 34, 39)
-        gpt_img[34 * 512:35 * 512] = exfat_vbr()
-        assert run_img("gpt_exfat.img", bytes(gpt_img)) == "1:gpt_p2"
+        gpt_img[34 * 512:35 * 512] = exfat_vbr(0x55667788)
+        assert run_img("gpt_exfat.img", bytes(gpt_img)) == "1:gpt_p2:34:0x55667788"
 
         # Refusal: protective MBR + GPT with non-exFAT partition
         gpt_bad = bytearray(gpt_img)
         gpt_bad[34 * 512 + 3:34 * 512 + 11] = b"MSDOS5.0"
-        assert run_img("gpt_fat.img", bytes(gpt_bad)) == "0:non_exfat"
+        assert run_img("gpt_fat.img", bytes(gpt_bad)) == "0:non_exfat:0:0x00000000"
 
         # Refusal: MBR with FAT32/NTFS (non-exFAT)
         mbr_bad = bytearray(mbr)
         mbr_bad[4 * 512 + 3:4 * 512 + 11] = b"NTFS    "
-        assert run_img("mbr_ntfs.img", bytes(mbr_bad)) == "0:non_exfat"
+        assert run_img("mbr_ntfs.img", bytes(mbr_bad)) == "0:non_exfat:0:0x00000000"
 
         # Refusal: no MBR signature
-        assert run_img("zeros.img", b"\x00" * 1024) == "0:no_mbr_sig"
+        assert run_img("zeros.img", b"\x00" * 1024) == "0:no_mbr_sig:0:0x00000000"
 
         # Refusal: unreadable/truncated sector 0
-        assert run_img("short.img", b"\x00" * 128) == "-1:unreadable_lba0"
+        assert run_img("short.img", b"\x00" * 128) == "-1:unreadable_lba0:0:0x00000000"
 
 
 def _extract_c_stage45_block() -> str:
@@ -386,6 +389,7 @@ def test_stage45_classification_real_c_block() -> None:
     """Compile the actual Stage-45 C classification helpers on host and test every matrix."""
     block = _extract_c_stage45_block()
     harness = f"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -457,6 +461,118 @@ int main(void) {{
     chk_int("exit_4_verified", compute_final_exit_code(4, "Verified"), 4);
     chk_int("exit_2_failed", compute_final_exit_code(2, "Failed"), 2);
 
+    /* Storage identity continuity checks (Topic #5) */
+    struct ssd_identity base_id;
+    memset(&base_id, 0, sizeof(base_id));
+    base_id.size_bytes = 1000000000ULL;
+    base_id.vbr_lba = 34ULL;
+    base_id.vol_serial = 0x11223344u;
+    snprintf(base_id.vendor, sizeof(base_id.vendor), "ACME");
+    snprintf(base_id.model, sizeof(base_id.model), "SSD-PRO");
+    snprintf(base_id.sysfs_devpath, sizeof(base_id.sysfs_devpath), "../../devices/pci0/usb1/sda");
+    snprintf(base_id.fs_kind, sizeof(base_id.fs_kind), "gpt_p2");
+    char reason[32];
+
+    struct ssd_identity cur_id = base_id;
+    chk_int("id_match", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 1);
+    chk_str("id_match_reason", reason, "");
+
+    chk_int("id_null_expected", ssd_identity_matches(NULL, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_null_expected_r", reason, "null_identity");
+    chk_int("id_null_current", ssd_identity_matches(&base_id, NULL, reason, sizeof(reason)), 0);
+    chk_str("id_null_current_r", reason, "null_identity");
+
+    cur_id = base_id; cur_id.size_bytes += 512ULL;
+    chk_int("id_size", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_size_r", reason, "size_bytes");
+
+    cur_id = base_id; cur_id.vbr_lba = 0ULL;
+    chk_int("id_lba", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_lba_r", reason, "vbr_lba");
+
+    cur_id = base_id; cur_id.vol_serial = 0xAABBCCDDu;
+    chk_int("id_serial", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_serial_r", reason, "vol_serial");
+
+    cur_id = base_id; snprintf(cur_id.vendor, sizeof(cur_id.vendor), "OTHER");
+    chk_int("id_vendor", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_vendor_r", reason, "vendor");
+
+    cur_id = base_id; snprintf(cur_id.model, sizeof(cur_id.model), "SSD-MINI");
+    chk_int("id_model", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_model_r", reason, "model");
+
+    cur_id = base_id; snprintf(cur_id.sysfs_devpath, sizeof(cur_id.sysfs_devpath), "../../devices/pci0/usb2/sda");
+    chk_int("id_devpath", ssd_identity_matches(&base_id, &cur_id, reason, sizeof(reason)), 0);
+    chk_str("id_devpath_r", reason, "sysfs_devpath");
+
+    /* Operator log truncation & checkpoint assessment (Topic #1) */
+    chk_str("log_null", assess_operator_log_report(NULL), "Unknown");
+    chk_str("log_empty", assess_operator_log_report(""), "Unknown");
+    chk_str("log_garbage", assess_operator_log_report("random output\\n"), "Unknown");
+    chk_str("log_trunc_pre_usb",
+            assess_operator_log_report("CHECKPOINT: PRE_USB_HOST (switching)\\n"),
+            "Unknown");
+    chk_str("log_trunc_pre_ram",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RAM_PATCH (/dev/rm1)\\n"),
+            "Unknown");
+    chk_str("log_trunc_post_ram",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RAM_PATCH (/dev/rm1)\\n"
+                "CHECKPOINT: POST_RAM_PATCH (pr=0 state=VERIFIED_STOCK)\\n"),
+            "Unknown");
+    chk_str("log_missing_exit",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RAM_PATCH (/dev/rm1)\\n"
+                "CHECKPOINT: PRE_RECOVERY (SIGNAL_STOP)\\n"
+                "RECOVERY_STATUS: Verified\\n"
+                "CHECKPOINT: POST_RECOVERY (Verified)\\n"),
+            "Unknown");
+    chk_str("log_full_verified",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RAM_PATCH (/dev/rm1)\\n"
+                "CHECKPOINT: POST_RAM_PATCH (pr=0 state=VERIFIED_STOCK)\\n"
+                "CHECKPOINT: PRE_RECOVERY (SIGNAL_STOP)\\n"
+                "RECOVERY_STATUS: Verified\\n"
+                "EXIT_CODE: 0\\n"
+                "CHECKPOINT: POST_RECOVERY (Verified)\\n"),
+            "Verified");
+    chk_str("log_full_failed",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RECOVERY (SSD_DISCONNECTED)\\n"
+                "RECOVERY_STATUS: Failed\\n"
+                "EXIT_CODE: 5\\n"
+                "CHECKPOINT: POST_RECOVERY (Failed)\\n"),
+            "Failed");
+    chk_str("log_full_unknown",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "CHECKPOINT: PRE_RECOVERY (SIGNAL_STOP)\\n"
+                "RECOVERY_STATUS: Unknown\\n"
+                "EXIT_CODE: 6\\n"
+                "CHECKPOINT: POST_RECOVERY (Unknown)\\n"),
+            "Unknown");
+    chk_str("log_full_nothing",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_RECOVERY (NO_SSD_DETECTED)\\n"
+                "RECOVERY_STATUS: Nothing to restore\\n"
+                "EXIT_CODE: 3\\n"
+                "CHECKPOINT: POST_RECOVERY (Nothing to restore)\\n"),
+            "Nothing to restore");
+    chk_str("log_bad_status",
+            assess_operator_log_report(
+                "CHECKPOINT: PRE_USB_HOST (switching)\\n"
+                "RECOVERY_STATUS: Partial\\n"
+                "EXIT_CODE: 0\\n"
+                "CHECKPOINT: POST_RECOVERY (Partial)\\n"),
+            "Unknown");
+
     if (g_fail) return 1;
     printf("STAGE45_OK\\n");
     return 0;
@@ -508,6 +624,19 @@ def test_daemon_hardening_invariants() -> None:
     assert "int teardown_usb(" in src
     for tok in ("STARTING_STATE:", "END_REASON:", "RECOVERY_STATUS:", "EXIT_CODE:", "OUTCOME: REFUSED_NON_STOCK_START"):
         assert tok in src, f"missing Stage 45 token: {tok}"
+    # Stage 45+: storage identity continuity & sync checkpoints
+    for tok in (
+        "SSD_IDENTITY:",
+        "WARN: SSD_IDENTITY_CHANGED",
+        "CHECKPOINT: %s (%s)",
+        'log_checkpoint("PRE_USB_HOST"',
+        'log_checkpoint("PRE_RAM_PATCH"',
+        'log_checkpoint("POST_RAM_PATCH"',
+        'log_checkpoint("PRE_RECOVERY"',
+        'log_checkpoint("POST_RECOVERY"',
+        "fsync(fileno(stderr))",
+    ):
+        assert tok in src, f"missing Stage 45+ token: {tok}"
 
 
 def test_runner_outcomes_and_clear_result() -> None:
